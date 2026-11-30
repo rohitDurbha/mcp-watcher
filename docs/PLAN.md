@@ -69,6 +69,18 @@ The fifth live run succeeded in 1 hour and 55 minutes and published the data bra
 
 The sixth live run started from the cache of the fifth and finished in 53 minutes. It reused 30,645 jobs, cloned only the 367 repositories whose commit had changed and reported no new or cleared flags. The fifth run was started by a push and the sixth by hand, which tests the same code path as the schedule. Phase 4 is done. Storing each repository folder once, instead of once per registry entry, would shrink the cache and the scoring time about eightfold, and it remains a sensible later improvement.
 
+The scheduled runs on November 26 and November 29, 2026 lost the runner after more than 80 minutes, while the runs around them passed. One awesome list repository sat behind 3,511 registry entries with 8,463 tools, and the internal cache held a row for every pair of entry and tool. That came to 31.8 million rows for only about 372 thousand distinct tools, and a normal run spent about 22 minutes writing them. The two cache files now hold one row per distinct tool, and a header lists the registry entries behind each tool list. The first run after the change reads the old layout once, so no full rescan is needed.
+
+Both versions replayed the cached snapshot of November 28 on a standard GitHub runner, with every repository treated as unchanged. The replay script lives in `research/replay_snapshot.py` and reports the wall time and the peak memory.
+
+| Replay of the November 28 snapshot | Wall time | Peak memory | Cache files |
+|---|---|---|---|
+| Per-server layout, before the change | 36 min 49 s | 1.56 GB | 1,793 MB |
+| New code reading the old layout once | 12 min 40 s | 1.83 GB | 62 MB |
+| New code reading its own layout | 5 min 47 s | 1.82 GB | 62 MB |
+
+The five public files from both versions had identical SHA-256 hashes, so the site and the data branch did not change by a single byte. Peak memory rose by about 0.27 GB, because the writer holds the text of each distinct tool while it merges the lists. Every case stayed far below the 16 GB on the runner, which points at the long write and not at memory as the likely cause of the lost runners. That cause is not proven yet, so the daily log now prints the peak memory of every run. The reliability goal counts as met once five scheduled runs in a row have passed.
+
 ## Phase 5. Public site
 
 A static site on GitHub Pages offers search, a page per server with flagged evidence, trend charts and a methodology page with a dispute link.

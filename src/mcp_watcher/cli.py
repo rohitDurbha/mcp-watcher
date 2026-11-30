@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import resource
 import sys
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -169,6 +170,9 @@ def cmd_pipeline(args: argparse.Namespace) -> int:
         procs=args.procs,
         budget_seconds=args.budget_minutes * 60 if args.budget_minutes else None,
     )
+    # Peak memory goes to the log so a run that comes close to the runner's limit shows it.
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 2**20
+    print(f"peak memory {peak:.2f} GB", file=sys.stderr)
     brief = {k: v for k, v in summary.items() if k not in ("new_flags", "cleared_flags")}
     print(json.dumps(brief, indent=2))
     print(f"new flags: {len(summary['new_flags'])}  cleared: {len(summary['cleared_flags'])}")
