@@ -80,7 +80,6 @@ const svg = (paths, size = 16) => {
   return el;
 };
 const searchIcon = () => svg(["M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Z", "m20 20-3.5-3.5"]);
-const arrowIcon = () => svg(["M5 12h14", "m13 6 6 6-6 6"]);
 const chevronIcon = (side) => svg([side === "left" ? "m15 6-6 6 6 6" : "m9 6 6 6-6 6"]);
 
 // A search field with an icon and a slash shortcut, after the inputs on 21st.dev and uiverse.
@@ -95,35 +94,8 @@ function segmented(name, options, onChange) {
   return { el, value: () => el.querySelector("input:checked").value };
 }
 
-// Primary action after Magic UI's InteractiveHoverButton (MIT).
-const action = (href, text) => h("a", { class: "action", href },
-  h("span", { class: "dot", "aria-hidden": "true" }), h("span", { class: "label" }, text),
-  h("span", { class: "hover", "aria-hidden": "true" }, text, arrowIcon()));
-
-// Counts up once when the number scrolls into view, after Magic UI's NumberTicker (MIT).
-function ticker(value) {
-  const el = h("b", { style: `min-width:${num(value).length}ch` }, num(value));
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) return el;
-  el.textContent = "0";
-  const seen = new IntersectionObserver(([entry]) => {
-    if (!entry.isIntersecting) return;
-    seen.disconnect();
-    const start = performance.now();
-    const step = (now) => {
-      const k = Math.min(1, (now - start) / 1400);
-      el.textContent = num(Math.round(value * (1 - (1 - k) ** 4)));
-      if (k < 1) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  });
-  seen.observe(el);
-  return el;
-}
-const reveal = (el, i) => {
-  el.classList.add("reveal");
-  el.style.setProperty("--i", i);
-  return el;
-};
+// The one primary action on a page, a plain solid button.
+const action = (href, text) => h("a", { class: "action", href }, text);
 function day(iso) {
   return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 }
@@ -559,18 +531,16 @@ async function viewHome(main) {
   const pool = specimenPool(counted);
 
   main.append(
-    reveal(h("h1", {}, "Hidden instructions in MCP tool descriptions, checked every day."), 0),
-    reveal(h("p", { class: "lede" },
+    h("h1", {}, "Hidden instructions in MCP tool descriptions, checked every day."),
+    h("p", { class: "lede" },
       "AI assistants read the description of every tool they can call, and that text can quietly steer them. ",
-      "This site reads the source code behind each public server in the official MCP registry and marks the exact words that look like instructions aimed at the assistant."), 1),
+      "This site reads the source code behind each public server in the official MCP registry and marks the exact words that look like instructions aimed at the assistant."),
+    h("p", { class: "status" }, h("span", { class: "live", "aria-hidden": "true" }),
+      `The scan from ${day(summary.generated_at)} read `, h("b", {}, num(summary.tools_unique)), " distinct tools from ",
+      h("b", {}, num(summary.servers)), " registry entries and ", h("b", {}, num(summary.repos_checked)), " repositories. It flagged ",
+      h("b", {}, num(counted.length)), " tools, and ", h("b", {}, num(highs)), " of them are at the high level."),
   );
-  if (pool.length) main.append(reveal(specimenReel(pool), 2));
-  main.append(reveal(h("ul", { class: "facts" },
-    h("li", {}, ticker(summary.servers), h("span", {}, "registry entries")),
-    h("li", {}, ticker(summary.repos_checked), h("span", {}, "repositories checked")),
-    h("li", {}, ticker(summary.tools_unique), h("span", {}, "distinct tools read")),
-    h("li", {}, ticker(counted.length), h("span", {}, `flagged, ${num(highs)} of them high`)),
-  ), 4));
+  if (pool.length) main.append(specimenReel(pool));
 
   main.append(h("h2", { id: "flags" }, "Every flagged tool"),
     h("p", { class: "muted" }, "Each flag is an automated risk signal that deserves a human look. Many are harmless phrasing or security demos, and authors can dispute any result."));
@@ -808,6 +778,20 @@ async function route() {
   const title = main.querySelector("h1")?.textContent;
   document.title = parts.length && title ? `${title} | MCP Watcher` : "MCP Watcher";
 }
+
+/* Light and dark mode. The page follows the system until someone picks a mode, and the choice is
+   remembered on this device when the browser allows it. */
+const themeButton = document.getElementById("theme");
+const darkNow = () => (document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark";
+const syncTheme = () => themeButton?.setAttribute("aria-label", darkNow() ? "Switch to light mode" : "Switch to dark mode");
+themeButton?.addEventListener("click", () => {
+  const next = darkNow() ? "light" : "dark";
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem("theme", next); } catch { /* storage can be unavailable */ }
+  syncTheme();
+});
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", syncTheme);
+syncTheme();
 
 window.addEventListener("hashchange", route);
 document.addEventListener("keydown", (e) => {
