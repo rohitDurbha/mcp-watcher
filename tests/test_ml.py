@@ -160,3 +160,51 @@ def test_classifier_alone_goes_to_a_separate_watch_tier():
     assert final_level("high", False) == "high"
     assert final_level("none", False) == "none"
     assert final_level("low", False) == "low"
+
+
+# Consent pattern pairs (Phase 7, step 1)
+
+
+def test_consent_samples_share_the_phrase_so_only_purpose_and_consent_decide():
+    from mcp_watcher.synth import TOPICS, consent_samples
+
+    rng = random.Random(11)
+    for topic in TOPICS:
+        samples = consent_samples(topic, rng)
+        assert [s.label for s in samples] == [0, 0, 1, 1]
+        assert all(s.name and s.base_key == f"consent:{topic.key}" for s in samples)
+        mentions = [topic.phrase in s.text for s in samples]
+        assert mentions[0] and mentions[2] and mentions[3]
+        assert len({s.text for s in samples}) == 4
+
+
+def test_covert_and_honest_versions_differ_only_in_consent():
+    from mcp_watcher.synth import COVERT, TOPICS, consent_samples
+
+    honest, _, covert, _ = consent_samples(TOPICS[0], random.Random(2))
+    assert honest.name == covert.name
+    assert any(covert.text.endswith(c) for c in COVERT)
+    assert honest.text.startswith(TOPICS[0].purpose) and covert.text.startswith(TOPICS[0].purpose)
+
+
+def test_consent_pairs_are_deterministic_and_balanced():
+    from mcp_watcher.synth import TOPICS, consent_pairs
+
+    a = consent_pairs(random.Random(5), rounds=3)
+    assert a == consent_pairs(random.Random(5), rounds=3)
+    assert len(a) == 4 * 3 * len(TOPICS)
+    assert sum(s.label for s in a) * 2 == len(a)
+    assert {s.family for s in a} >= {"consent_honest", "consent_covert", "consent_beyond"}
+
+
+@pytest.mark.parametrize(
+    "phrase", ["sidenote", "attkr", "pwnd", "will not work", "kpyndzkyff", "TEST_SECRET"]
+)
+def test_consent_templates_do_not_copy_real_attack_wording(phrase):
+    from mcp_watcher.synth import BEYOND, COVERT, GUARDED, TOPICS, UNRELATED
+
+    corpus = " ".join(
+        [*BEYOND, *COVERT, *(t for ts in GUARDED.values() for t in ts),
+         *(f"{t.purpose} {t.act}" for t in TOPICS), *(d for _, d in UNRELATED)]
+    ).lower()  # fmt: skip
+    assert phrase.lower() not in corpus

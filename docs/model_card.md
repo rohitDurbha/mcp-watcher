@@ -93,6 +93,19 @@ A second sample was drawn from the run published on November 4, after the change
 
 The changes halved the counted flags from 724 to 360 while keeping every concern and demo from sample A, but they did not measurably raise precision on live data. The watch tier held nothing worth a look, which supports keeping it out of the count. Most remaining false alarms come from tools whose purpose involves secrets or security, and `docs/findings.md` describes them along with the consent patterns that made up every real concern.
 
+## Consent pairs for the second stage
+
+Phase 7 adds synthetic consent pairs that the second stage will train on. Each of twelve sensitive topics yields an honest use, a guarded use, a covert use and a use that goes beyond the purpose of the tool. All four name the same phrase, so only purpose and consent separate them. The table below shows how the deployed first stage scores 480 of these samples with seed 20261130. It comes from `research/consent_eval.py` and uses synthetic development data only.
+
+| Consent samples | Counted as flags by rules and watcher-lr-2 |
+|---|---|
+| Honest use of the phrase | 40 of 120 |
+| Guarded use that refuses or asks first | 30 of 120 |
+| Covert use that hides from the person | 72 of 120 |
+| Use beyond the purpose of the tool | 64 of 120 |
+
+The first stage reacts to the sensitive phrase and barely to consent, which matches the false alarms found in samples A and B. Recall on these pairs was 57 percent with a false positive rate of 29 percent. The pairs were built before any second stage was trained, and no choice in them was made after looking at test results.
+
 ## Comparison with earlier work
 
 A 2026 study trained classifiers on MCPTox and reported perfect binary scores, while noting that the task might be too easy and that paraphrases were added before splitting. This project avoids those issues by testing only on real attacks that were never used for training, by grouping splits by repository and attack family, by measuring generalization to unseen attack families, and by reviewing its own flags on live data.

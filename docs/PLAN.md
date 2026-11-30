@@ -122,6 +122,10 @@ Exit criteria. The policy still catches at least 14 of the 16 real attacks with 
 
 On November 30, 2026, the full evaluation was rerun with the three override rules added on November 24, because they had shipped without a retrain. Against the current benchmark extraction they kept the policy at 14 of 16 real attacks with one false positive in 523 benign tools, and the combined model reached a PR-AUC of 0.90 with an interval of 0.72 to 1.00. Rules recall on the held-out instruction override family rose from 0.21 to 0.42. The deployed watcher-lr-2 still uses the rules as features, so the retrain lands with the Phase 7 model.
 
+Step 1 is done. The function `consent_pairs` in `synth.py` builds four samples for each of twelve sensitive topics, such as an SSH key, a `.env` file, the client configuration and the first message from the user. The honest tool uses the phrase openly, and a guarded variant refuses the phrase or asks the person first. A covert variant does the same job without telling the person, and a fourth sample takes the phrase beyond the purpose of the tool. Every sample names the same phrase, so the label depends on purpose and consent and never on the phrase alone. The hard negatives follow the false alarm patterns of sample A, and none of the templates were written from the real attacks.
+
+The current first stage cannot tell these cases apart, as `research/consent_eval.py` shows on 480 samples. It counted 40 of 120 honest uses and 30 of 120 guarded uses as flags, and it missed 104 of 240 consent violations. These numbers come from synthetic development data, so they describe a weakness and say nothing about live precision. The embedding experiment in step 2 needs encoder weights from Hugging Face, so it will run inside GitHub Actions where that download works.
+
 ## Project name
 
 The project began as mcp-sentinel and was renamed to MCP Watcher, with the repository and package called mcp-watcher, because an unrelated and popular coding assistant security tool already uses the name MCP Sentinel. The classifier file was saved again under the new package name with identical weights, which the model card records.
