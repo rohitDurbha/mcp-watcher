@@ -43,7 +43,7 @@
   --sans: "Cal Sans", system-ui, sans-serif;
   --mono: "Geist Mono", ui-monospace, Menlo, Consolas, monospace;
   --measure: 66ch;
-  --wide: 76rem;
+  --wide: 100rem;
   --radius: 14px;
 }
 @media (prefers-color-scheme: dark) {
@@ -80,7 +80,8 @@
 /* Base */
 
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+/* Type grows a little on large screens, so wide windows are filled by bigger text, not empty margins. */
+html { -webkit-text-size-adjust: 100%; font-size: clamp(16px, 0.4vw + 11px, 19px); }
 body {
   margin: 0;
   background: var(--paper);
@@ -99,7 +100,7 @@ a:hover { text-decoration-color: currentColor; }
 code, .mono { font-family: var(--mono); font-size: 0.88em; letter-spacing: -0.01em; }
 b, strong { font-weight: 600; color: var(--ink); }
 
-header.site, main, footer.site { max-width: var(--wide); margin: 0 auto; padding-left: clamp(16px, 4vw, 40px); padding-right: clamp(16px, 4vw, 40px); }
+header.site, main, footer.site { max-width: var(--wide); margin: 0 auto; padding-left: clamp(16px, 4vw, 64px); padding-right: clamp(16px, 4vw, 64px); }
 
 /* Header */
 
@@ -162,6 +163,15 @@ p { max-width: var(--measure); }
 .lede { font-size: clamp(1.06rem, 1.6vw, 1.2rem); line-height: 1.55; color: var(--ink-2); max-width: 60ch; }
 .muted { color: var(--ink-2); }
 
+/* On wide screens the headline sits on the left and the intro on the right, bottom aligned. */
+.hero { display: grid; gap: 0 clamp(32px, 5vw, 96px); }
+@media (min-width: 1300px) {
+  .hero { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: end; margin-bottom: 40px; }
+  .hero h1 { grid-row: 1 / 3; margin-bottom: 0; }
+  .hero .lede { margin-top: 28px; }
+  .hero .status { margin-bottom: 0; }
+}
+
 /* The scan status sentence under the headline, which replaces a row of big numbers. */
 .status { margin: 22px 0 40px; color: var(--ink-2); font-size: 1rem; max-width: 70ch; }
 .status b { font-variant-numeric: tabular-nums; }
@@ -179,7 +189,8 @@ mark {
   padding: 0.08em 0.14em; margin: 0 -0.04em;
   box-decoration-break: clone; -webkit-box-decoration-break: clone;
 }
-@keyframes mark-in { from { background-size: 0% 100%; } to { background-size: 100% 100%; } }
+/* The text turns dark only as the stroke arrives, so it never disappears on the dark theme. */
+@keyframes mark-in { from { background-size: 0% 100%; color: var(--ink); } to { background-size: 100% 100%; color: #000; } }
 
 /* The exhibit reel on the home page. Every slide shares one grid cell, so the panel keeps the
    height of the tallest example and never jumps. The scan is the one moving moment on the page. */

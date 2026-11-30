@@ -530,7 +530,7 @@ async function viewHome(main) {
   const highs = counted.filter((f) => f.level === "high").length;
   const pool = specimenPool(counted);
 
-  main.append(
+  main.append(h("div", { class: "hero" },
     h("h1", {}, "Hidden instructions in MCP tool descriptions, checked every day."),
     h("p", { class: "lede" },
       "AI assistants read the description of every tool they can call, and that text can quietly steer them. ",
@@ -539,7 +539,7 @@ async function viewHome(main) {
       `The scan from ${day(summary.generated_at)} read `, h("b", {}, num(summary.tools_unique)), " distinct tools from ",
       h("b", {}, num(summary.servers)), " registry entries and ", h("b", {}, num(summary.repos_checked)), " repositories. It flagged ",
       h("b", {}, num(counted.length)), " tools, and ", h("b", {}, num(highs)), " of them are at the high level."),
-  );
+  ));
   if (pool.length) main.append(specimenReel(pool));
 
   main.append(h("h2", { id: "flags" }, "Every flagged tool"),
