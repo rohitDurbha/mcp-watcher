@@ -112,4 +112,4 @@ On November 30, 2026, the full evaluation was rerun with the three override rule
 
 ## Project name
 
-The project began as mcp-sentinel and was renamed to MCP Watcher, with the repository and package called mcp-watcher, because an unrelated and popular Claude Code security tool already uses the name MCP Sentinel. The classifier file was saved again under the new package name with identical weights, which the model card records.
+The project began as mcp-sentinel and was renamed to MCP Watcher, with the repository and package called mcp-watcher, because an unrelated and popular coding assistant security tool already uses the name MCP Sentinel. The classifier file was saved again under the new package name with identical weights, which the model card records.
