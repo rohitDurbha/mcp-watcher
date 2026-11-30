@@ -116,25 +116,74 @@ def _flagged(tools: Iterable[Tool], findings: Iterable[dict]) -> Iterable[dict]:
             yield record | text
 
 
+CACHE_FORMAT = 2
+
+
+def _cache_header(path: Path) -> dict | None:
+    """The header of a compact cache file, or None for the old per-server layout."""
+    with gzip.open(path, "rt", encoding="utf-8") as fh:
+        first = fh.readline()
+    row = json.loads(first) if first.strip() else {}
+    return row if row.get("format") == CACHE_FORMAT else None
+
+
+def _compact_rows(path: Path) -> tuple[list[list[str]], Iterable[dict]]:
+    """Server groups from the header, and a stream of the distinct rows after it."""
+    header = _cache_header(path)
+    assert header is not None
+
+    def body() -> Iterable[dict]:
+        with gzip.open(path, "rt", encoding="utf-8") as fh:
+            fh.readline()
+            for line in fh:
+                if line.strip():
+                    yield json.loads(line)
+
+    return header["groups"], body()
+
+
 def _previous_flag_ids(path: Path) -> set[str]:
-    """Streamed, because the previous findings file has a row per server and tool."""
     if not path.exists():
         return set()
+    if _cache_header(path) is not None:
+        groups, body = _compact_rows(path)
+        ids = set()
+        for row in body:
+            if row["level"] in FLAGGED:
+                for g in row["groups"]:
+                    ids.update(_flag_id(row | {"server_name": s}) for s in groups[g])
+        return ids
+    # The per-server layout written until December 2026, streamed because it ran to tens of
+    # millions of rows. It is read once, and the next run writes the compact layout.
     with gzip.open(path, "rt", encoding="utf-8") as fh:
         return _flag_ids(json.loads(line) for line in fh if line.strip())
 
 
 def _previous_tool_groups(path: Path) -> tuple[list[list[Tool]], dict[str, int]]:
-    """Previous tools, kept once per distinct tool list rather than once per server.
+    """Previous tools, kept once per distinct tool list rather than once per server."""
+    if not path.exists():
+        return [], {}
+    if _cache_header(path) is None:
+        return _previous_tool_groups_per_server(path)
+    names, body = _compact_rows(path)
+    groups: list[list[Tool]] = [[] for _ in names]
+    for row in body:
+        tool = tool_from_row({k: v for k, v in row.items() if k != "groups"})
+        for g in row["groups"]:
+            groups[g].append(tool)
+    by_server = {server: g for g, servers in enumerate(names) for server in servers}
+    return groups, by_server
 
-    Rows are written grouped by server, and servers built from the same repo folder at the
-    same commit carry identical rows apart from the server name, so they share one list.
+
+def _previous_tool_groups_per_server(path: Path) -> tuple[list[list[Tool]], dict[str, int]]:
+    """Read the per-server layout, where rows are grouped by server.
+
+    Servers built from the same repo folder at the same commit carry identical rows apart
+    from the server name, so they share one list.
     """
     groups: list[list[Tool]] = []
     by_server: dict[str, int] = {}
     seen: dict[bytes, int] = {}
-    if not path.exists():
-        return groups, by_server
 
     def close(server: str | None, block: list[str]) -> None:
         if server is None:
@@ -161,6 +210,55 @@ def _previous_tool_groups(path: Path) -> tuple[list[list[Tool]], dict[str, int]]
             block.append(json.dumps(row, ensure_ascii=False, sort_keys=True))
     close(current, block)
     return groups, by_server
+
+
+def _write_cache(
+    out: Path,
+    entries: list[tuple[str, int]],
+    used: list[int],
+    groups: list[list[Tool]],
+    records: dict[int, list[dict]],
+) -> None:
+    """Write the tools and findings for the next run, one row per distinct tool.
+
+    A header lists the servers behind each tool list, and every row names the lists it is
+    on. Lists with the same tools are merged, so the output does not depend on how the
+    lists were built, and identical input gives identical bytes.
+    """
+    rows: dict[str, list[str]] = {}  # tool row text, finding row text per tool list
+    canon: dict[tuple[str, ...], int] = {}
+    final: dict[int, int] = {}
+    names: list[list[str]] = []
+    for name, gid in entries:
+        if gid not in final:
+            texts = []
+            for t, r in zip(groups[gid], records[gid], strict=True):
+                tool = json.dumps(t.to_dict() | {"server_name": None}, sort_keys=True)
+                record = json.dumps(r | {"server_name": None}, sort_keys=True)
+                rows.setdefault(tool, [record])
+                texts.append(tool)
+            key = tuple(texts)
+            if key not in canon:
+                canon[key] = len(names)
+                names.append([])
+            final[gid] = canon[key]
+        names[final[gid]].append(name)
+    member: dict[str, list[int]] = defaultdict(list)
+    for key, g in canon.items():
+        for tool in key:  # a tool listed twice on one list is kept twice
+            member[tool].append(g)
+    order = sorted(rows, key=lambda text: (Tool.sort_key(tool_from_row(json.loads(text))), text))
+    header = {"format": CACHE_FORMAT, "groups": names}
+
+    def body(index: int) -> Iterable[dict]:
+        yield header
+        for text in order:
+            row = json.loads(text if index == 0 else rows[text][0])
+            del row["server_name"]
+            yield row | {"groups": member[text]}
+
+    write_gz_jsonl(out / "tools.jsonl.gz", body(0))
+    write_gz_jsonl(out / "findings.jsonl.gz", body(1))
 
 
 def run_pipeline(
@@ -356,24 +454,16 @@ def run_pipeline(
     for gid in used:
         records[gid] = scored[begin : begin + len(groups[gid])]
         begin += len(groups[gid])
-    tool_rows = {gid: [t.to_dict() for t in groups[gid]] for gid in used}
+    flagged_at = {
+        gid: [i for i, r in enumerate(records[gid]) if r["level"] in PUBLISHED] for gid in used
+    }
 
-    def expanded() -> Iterable[tuple[str, int, int]]:
+    def flagged_out() -> Iterable[dict]:
+        """Flagged rows in the per-server order the public file has always used."""
         for name, gid in entries:
-            for i in range(len(groups[gid])):
-                yield name, gid, i
-
-    def tool_out() -> Iterable[dict]:
-        for name, gid, i in expanded():
-            yield tool_rows[gid][i] | {"server_name": name}
-
-    def findings_out() -> Iterable[dict]:
-        for name, gid, i in expanded():
-            yield records[gid][i] | {"server_name": name}
-
-    def tools_in_order() -> Iterable[Tool]:
-        for _, gid, i in expanded():
-            yield groups[gid][i]
+            at = flagged_at[gid]
+            named = (records[gid][i] | {"server_name": name} for i in at)
+            yield from _flagged((groups[gid][i] for i in at), named)
 
     _log("writing outputs")
     then_flags = _previous_flag_ids(prev_dir / "findings.jsonl.gz") if prev_dir else set()
@@ -383,25 +473,35 @@ def run_pipeline(
     write_gz_jsonl(
         out / "servers.jsonl.gz", (s.to_dict() for s in sorted(servers, key=lambda s: s.name))
     )
-    write_gz_jsonl(out / "tools.jsonl.gz", tool_out())
-    write_gz_jsonl(out / "findings.jsonl.gz", findings_out())
-    write_gz_jsonl(out / "flagged.jsonl.gz", _flagged(tools_in_order(), findings_out()))
+    _write_cache(out, entries, used, groups, records)
+    write_gz_jsonl(out / "flagged.jsonl.gz", flagged_out())
     write_json(out / "state.json", {"extractor_version": EXTRACTOR_VERSION, "jobs": state_jobs})
 
+    # Every server on a tool list sees the same records, so each list is counted once and
+    # weighted by its servers. Walking every server and tool took tens of millions of steps.
+    servers_on: Counter[int] = Counter(gid for _, gid in entries)
+    last_seen = {gid: n for n, (_, gid) in enumerate(entries)}
     levels: Counter[str] = Counter()
     now_flags: set[str] = set()
     distinct: dict[tuple, str] = {}
     resolved = 0
     per_repo: dict[str, dict] = defaultdict(lambda: {"servers": set(), "tools": set()})
-    for name, gid, i in expanded():
-        r, t = records[gid][i], groups[gid][i]
-        levels[r["level"]] += 1
-        if r["level"] in FLAGGED:
-            now_flags.add(_flag_id(r | {"server_name": name}))
-        distinct[(r["repo_url"], r["path"], r["line"], r["name"])] = r["level"]
-        resolved += t.description_resolved
-        per_repo[t.repo_url]["servers"].add(name)
-        per_repo[t.repo_url]["tools"].add((t.path, t.line, t.name))
+    repos_of: dict[int, set[str]] = {}
+    for gid in sorted(used, key=last_seen.__getitem__):  # later servers win, as before
+        weight = servers_on[gid]
+        repos_of[gid] = set()
+        for r, t in zip(records[gid], groups[gid], strict=True):
+            levels[r["level"]] += weight
+            distinct[(r["repo_url"], r["path"], r["line"], r["name"])] = r["level"]
+            resolved += t.description_resolved * weight
+            per_repo[t.repo_url]["tools"].add((t.path, t.line, t.name))
+            repos_of[gid].add(t.repo_url)
+    for name, gid in entries:
+        for url in repos_of[gid]:
+            per_repo[url]["servers"].add(name)
+        for i in flagged_at[gid]:
+            if records[gid][i]["level"] in FLAGGED:
+                now_flags.add(_flag_id(records[gid][i] | {"server_name": name}))
     unique_levels = Counter(distinct.values())
     largest = sorted(
         (

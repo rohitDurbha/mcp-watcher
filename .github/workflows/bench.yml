@@ -1,0 +1,54 @@
+name: bench-cache
+
+on:
+  push:
+    branches: [bench-cache]
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    strategy:
+      fail-fast: false
+      matrix:
+        code: [old, new]
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: tools
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          if [ "${{ matrix.code }}" = old ]; then
+            git -C tools fetch -q --depth 5 origin main
+            git -C tools worktree add -q ../code FETCH_HEAD
+            pip install -q -e "./code[ml]"
+          else
+            pip install -q -e "./tools[ml]"
+          fi
+      - uses: actions/cache/restore@v4
+        with:
+          path: out
+          key: snapshot-none
+          restore-keys: snapshot-
+      - name: Replay
+        run: |
+          mv out previous
+          du -sh previous/*
+          /usr/bin/time -v python tools/research/replay_snapshot.py --previous previous --out r1 --model tools/models/watcher-lr-2.pkl 2> r1.log || { tail -50 r1.log; exit 1; }
+          grep -v "extracted\|slow repo" r1.log | tail -60
+          du -sh r1/*
+          sha256sum r1/servers.jsonl.gz r1/flagged.jsonl.gz r1/state.json r1/summary.json r1/history.jsonl
+      - name: Replay again from its own output
+        if: matrix.code == 'new'
+        run: |
+          rm -rf previous
+          /usr/bin/time -v python tools/research/replay_snapshot.py --previous r1 --out r2 --model tools/models/watcher-lr-2.pkl 2> r2.log || { tail -50 r2.log; exit 1; }
+          grep -v "extracted\|slow repo" r2.log | tail -60
+          du -sh r2/*
+          sha256sum r2/flagged.jsonl.gz r2/state.json

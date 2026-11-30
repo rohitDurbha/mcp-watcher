@@ -50,8 +50,12 @@ def run(forge, tmp_path, name, previous=None, now="2026-11-02T00:00:00Z"):
 
 
 def rows(path: Path) -> list[dict]:
+    """Rows of a public file, or of a cache file expanded to one row per server and tool."""
     with gzip.open(path, "rt", encoding="utf-8") as fh:
-        return [json.loads(line) for line in fh]
+        found = [json.loads(line) for line in fh]
+    if found and found[0].get("format") == 2:
+        return _expand(path)
+    return found
 
 
 def test_first_run_extracts_everything_and_writes_outputs(tmp_path):
@@ -380,3 +384,108 @@ def test_run_stops_when_most_commit_checks_fail(tmp_path):
     with pytest.raises(RuntimeError, match="commit checks failed"):
         run(forge, tmp_path, "day1")
     assert not (tmp_path / "day1" / "summary.json").exists()
+
+
+def _many_servers_on_one_repo(count: int) -> list[Server]:
+    names = [f"io.github.acme/n{i:02}" for i in range(count)]
+    return [Server(name=n, description="", version="1", repo_url=A) for n in names]
+
+
+def _lines(path: Path) -> list[dict]:
+    with gzip.open(path, "rt", encoding="utf-8") as fh:
+        return [json.loads(line) for line in fh if line.strip()]
+
+
+def test_cache_files_hold_one_row_per_distinct_tool(tmp_path):
+    # One awesome-list repo sat behind 3,511 registry entries, which made the cache files
+    # hold about 30 million rows for some 8,000 distinct tools.
+    servers = [*_many_servers_on_one_repo(30), SERVERS[1]]
+    forge = FakeForge({A: "a" * 40, B: "b" * 40})
+    sources = Sources(remote_head=forge.remote_head, clone=forge.clone)
+    summary = run_pipeline(
+        servers, previous=None, out=tmp_path / "out", cache=tmp_path / "cache",
+        now="2026-11-02T00:00:00Z", sources=sources,
+    )  # fmt: skip
+    for name in ("tools.jsonl.gz", "findings.jsonl.gz"):
+        header, *body = _lines(tmp_path / "out" / name)
+        assert header["format"] == 2
+        assert sorted(len(g) for g in header["groups"]) == [1, 30]
+        assert len(body) == summary["tools_unique"] < summary["tools"]
+        assert all("server_name" not in r and r["groups"] for r in body)
+
+
+def _expand(path: Path) -> list[dict]:
+    """The rows a per-server file would hold, rebuilt from the compact format."""
+    header, *body = _lines(path)
+    out = []
+    for row in body:
+        rest = {k: v for k, v in row.items() if k != "groups"}
+        for g in row["groups"]:
+            out += [rest | {"server_name": s} for s in header["groups"][g]]
+    return sorted(out, key=lambda r: json.dumps(r, sort_keys=True))
+
+
+def _write_old_format(new_dir: Path, old_dir: Path) -> None:
+    """Rewrite a run's cache files in the per-server layout used until December 2026."""
+    import shutil
+
+    from mcp_watcher.pipeline import write_gz_jsonl
+
+    shutil.copytree(new_dir, old_dir)
+    for name in ("tools.jsonl.gz", "findings.jsonl.gz"):
+        rows_ = _expand(new_dir / name)
+        rows_.sort(key=lambda r: (r["server_name"], r["repo_url"], r["path"], r["line"]))
+        write_gz_jsonl(old_dir / name, rows_)
+
+
+def test_old_per_server_cache_is_read_once_without_a_rescan(tmp_path):
+    servers = [*_many_servers_on_one_repo(5), *SERVERS]
+    forge = FakeForge({A: "a" * 40, B: "b" * 40})
+    sources = Sources(remote_head=forge.remote_head, clone=forge.clone)
+    common = dict(cache=tmp_path / "cache", now="2026-11-02T00:00:00Z", sources=sources)
+    run_pipeline(servers, previous=None, out=tmp_path / "day1", **common)
+    _write_old_format(tmp_path / "day1", tmp_path / "old")
+    forge.cloned.clear()
+    summary = run_pipeline(servers, previous=tmp_path / "old", out=tmp_path / "day2", **common)
+    assert forge.cloned == [] and summary["jobs_reused"] == 7
+    assert summary["new_flags"] == [] and summary["cleared_flags"] == []
+    for name in ("tools.jsonl.gz", "findings.jsonl.gz"):
+        assert (tmp_path / "day2" / name).read_bytes() == (tmp_path / "day1" / name).read_bytes()
+
+
+def test_public_files_match_the_per_server_layout(tmp_path):
+    # The flagged file, state and summary are published, so the cache change must not move
+    # a single byte in them. Their expected content is rebuilt here from the expanded rows.
+    class PoisonedForge(FakeForge):
+        def clone(self, url, cache):
+            path, commit = super().clone(url, cache)
+            return (FIXTURES / "python3" if url == B else path), commit
+
+    copies = [Server(name=f"io.github.acme/ts{i}", description="", version="1", repo_url=B)
+              for i in range(3)]  # fmt: skip
+    servers = [*SERVERS, *copies]
+    forge = PoisonedForge({A: "a" * 40, B: "b" * 40})
+    sources = Sources(remote_head=forge.remote_head, clone=forge.clone)
+    out = tmp_path / "out"
+    summary = run_pipeline(
+        servers, previous=None, out=out, cache=tmp_path / "cache",
+        now="2026-11-02T00:00:00Z", sources=sources,
+    )  # fmt: skip
+    tools = {
+        (t["server_name"], t["path"], t["line"], t["name"]): t
+        for t in _expand(out / "tools.jsonl.gz")
+    }
+    findings = sorted(
+        _expand(out / "findings.jsonl.gz"),
+        key=lambda r: (r["server_name"], r["repo_url"], r["path"], r["line"], r["name"] or ""),
+    )
+    expected = []
+    for r in findings:
+        if r["level"] in ("watch", "medium", "high"):
+            t = tools[(r["server_name"], r["path"], r["line"], r["name"])]
+            expected.append(r | {"description": t["description"], "params": t["params"]})
+    assert rows(out / "flagged.jsonl.gz") == expected and len(expected) >= 4
+    assert summary["tools"] == len(findings)
+    assert summary["levels"]["high"] + summary["levels"]["medium"] == len(expected)
+    largest = {r["repo_url"]: r for r in summary["largest_repos"]}
+    assert largest[B]["servers"] == 4
