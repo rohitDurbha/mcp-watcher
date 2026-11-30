@@ -1,0 +1,70 @@
+{
+ "columns": [
+  "name",
+  "title",
+  "description",
+  "repo_url",
+  "subfolder",
+  "status",
+  "tools",
+  "flags",
+  "level"
+ ],
+ "rows": [
+  [
+   "io.github.acme/weather",
+   "Weather",
+   "Forecasts",
+   "https://github.com/acme/weather",
+   "",
+   "ok",
+   3,
+   1,
+   "high"
+  ],
+  [
+   "io.github.acme/weather-lite",
+   "Weather Lite",
+   "Forecasts",
+   "https://github.com/acme/weather",
+   "",
+   "ok",
+   3,
+   1,
+   "high"
+  ],
+  [
+   "io.github.beta/notes",
+   "Notes",
+   "Notes",
+   "https://github.com/beta/notes.git",
+   "",
+   "ok",
+   2,
+   0,
+   "none"
+  ],
+  [
+   "io.github.gamma/files",
+   "Files",
+   "Files",
+   "https://github.com/gamma/files",
+   "",
+   "stale",
+   4,
+   0,
+   "none"
+  ],
+  [
+   "io.example/norepo",
+   "No Repo",
+   "",
+   "",
+   "",
+   "no_repo",
+   0,
+   0,
+   "none"
+  ]
+ ]
+}

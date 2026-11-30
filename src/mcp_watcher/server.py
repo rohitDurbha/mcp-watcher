@@ -1,0 +1,288 @@
+"""MCP server that answers questions from the published MCP Watcher results.
+
+It only reads the JSON files the public site already serves, so it never clones, runs or
+contacts the servers it reports on. Every tool is read-only and returns the same answer for
+the same published snapshot.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import httpx
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import ToolAnnotations
+
+DEFAULT_DATA = "https://rohitdurbha.github.io/mcp-watcher/data"
+CACHE_SECONDS = 3600
+LEVELS = ("none", "low", "watch", "medium", "high")
+COUNTED = ("medium", "high")
+DESCRIPTION_LIMIT = 600
+NOTE = (
+    "Levels are automated risk signals from reading tool descriptions. They are not a "
+    "verdict about a server or its author. Each flag lists the exact text that raised it and "
+    "a link to the source line, and authors can dispute a result on the project's issue tracker."
+)
+
+
+class Data:
+    """The site's JSON files, from a URL or a local folder, cached for an hour."""
+
+    def __init__(
+        self,
+        source: str,
+        *,
+        ttl: float = CACHE_SECONDS,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self.source = source.rstrip("/")
+        self.ttl = ttl
+        self.clock = clock
+        self._cache: dict[str, tuple[float, Any]] = {}
+
+    def _read(self, name: str) -> Any:
+        if self.source.startswith(("http://", "https://")):
+            response = httpx.get(f"{self.source}/{name}.json", timeout=30, follow_redirects=True)
+            response.raise_for_status()
+            return response.json()
+        return json.loads((Path(self.source) / f"{name}.json").read_text())
+
+    def get(self, name: str) -> Any:
+        now = self.clock()
+        hit = self._cache.get(name)
+        if hit is None or now - hit[0] > self.ttl:
+            hit = (now, self._read(name))
+            self._cache[name] = hit
+        return hit[1]
+
+    def servers(self) -> list[dict]:
+        table = self.get("servers")
+        return [dict(zip(table["columns"], row, strict=True)) for row in table["rows"]]
+
+    def flags(self) -> list[dict]:
+        return self.get("flags")
+
+    def summary(self) -> dict:
+        return self.get("summary")
+
+
+def normalize_repo(url: str) -> str:
+    url = url.strip().lower().removesuffix("/").removesuffix(".git")
+    for prefix in ("https://", "http://", "www."):
+        url = url.removeprefix(prefix)
+    return url
+
+
+def _cleared(flag: dict) -> bool:
+    return flag.get("dispute", {}).get("status") == "cleared"
+
+
+def flag_view(flag: dict) -> dict:
+    """The parts of a flag a person needs to judge it, with long text shortened."""
+    description = flag.get("description") or ""
+    if len(description) > DESCRIPTION_LIMIT:
+        description = description[:DESCRIPTION_LIMIT] + " ..."
+    view = {
+        "id": flag["id"],
+        "tool": flag["name"],
+        "level": flag["level"],
+        "repo_url": flag["repo_url"],
+        "source_url": flag["source_url"],
+        "description": description,
+        "evidence": [
+            {k: f.get(k) for k in ("rule", "signal", "severity", "message", "evidence", "field")}
+            for f in flag.get("findings", [])
+        ],
+        "model_score": (flag.get("model") or {}).get("score"),
+        "servers": len(flag.get("servers", [])),
+    }
+    if flag.get("dispute"):
+        view["dispute"] = flag["dispute"]
+    return view
+
+
+def _rank(flag: dict) -> tuple:
+    return (-LEVELS.index(flag["level"]), flag["repo_url"], flag["name"])
+
+
+def check_server(data: Data, query: str, limit: int = 5) -> dict:
+    query = query.strip()
+    if not query:
+        raise ToolError("query must name a registry entry or a repository URL")
+    servers = data.servers()
+    wanted = query.lower()
+    matches = [s for s in servers if s["name"].lower() == wanted]
+    if not matches:
+        repo = normalize_repo(query)
+        matches = [s for s in servers if s["repo_url"] and normalize_repo(s["repo_url"]) == repo]
+    if not matches:
+        matches = [
+            s for s in servers if wanted in s["name"].lower() or wanted in s["title"].lower()
+        ]
+    total = len(matches)
+    matches = matches[: max(1, min(limit, 20))]
+
+    names = {s["name"] for s in matches}
+    by_server: dict[str, list[dict]] = {name: [] for name in names}
+    for flag in data.flags():
+        for name in names.intersection(flag.get("servers", [])):
+            by_server[name].append(flag)
+
+    results = []
+    for s in matches:
+        flags = sorted(by_server[s["name"]], key=_rank)
+        results.append(
+            {
+                "name": s["name"],
+                "title": s["title"],
+                "repo_url": s["repo_url"],
+                "subfolder": s["subfolder"],
+                "scan_status": s["status"],
+                "tools_scanned": s["tools"],
+                "flag_count": s["flags"],
+                "highest_level": s["level"],
+                "flags": [flag_view(f) for f in flags if f["level"] in COUNTED and not _cleared(f)],
+                "watch": [flag_view(f) for f in flags if f["level"] == "watch"],
+                "cleared_by_review": [flag_view(f) for f in flags if _cleared(f)],
+            }
+        )
+    return {
+        "data_date": data.summary().get("generated_at"),
+        "matched": total,
+        "results": results,
+        "note": NOTE if results else "No registry entry matched that name or repository.",
+    }
+
+
+def search_flags(
+    data: Data,
+    query: str = "",
+    level: str | None = None,
+    include_watch: bool = False,
+    limit: int = 20,
+) -> dict:
+    if level is not None and level not in LEVELS:
+        raise ToolError(f"level must be one of {', '.join(LEVELS)}")
+    wanted = query.strip().lower()
+    hits = []
+    for flag in data.flags():
+        if level is not None and flag["level"] != level:
+            continue
+        if level is None and flag["level"] == "watch" and not include_watch:
+            continue
+        if wanted:
+            text = " ".join(
+                [flag["name"], flag["repo_url"], flag.get("description") or ""]
+                + [f.get("rule") or "" for f in flag.get("findings", [])]
+                + [f.get("evidence") or "" for f in flag.get("findings", [])]
+            ).lower()
+            if wanted not in text:
+                continue
+        hits.append(flag)
+    hits.sort(key=_rank)
+    return {
+        "data_date": data.summary().get("generated_at"),
+        "matched": len(hits),
+        "results": [flag_view(f) for f in hits[: max(1, min(limit, 100))]],
+        "note": NOTE,
+    }
+
+
+def scan_summary(data: Data) -> dict:
+    summary = data.summary()
+    keys = (
+        "generated_at",
+        "servers",
+        "servers_with_repo",
+        "repos_checked",
+        "tools",
+        "tools_unique",
+        "flagged_unique",
+        "levels",
+        "new_flags",
+        "cleared_flags",
+        "model_version",
+        "extractor_version",
+    )
+    return {k: summary.get(k) for k in keys} | {"note": NOTE}
+
+
+def build_server(source: str | None = None) -> MCPServer:
+    data = Data(source or os.environ.get("MCP_WATCHER_DATA", DEFAULT_DATA))
+    mcp = MCPServer(
+        "mcp-watcher",
+        title="MCP Watcher",
+        instructions=(
+            "Look up the daily MCP Watcher scan of the official MCP registry before installing "
+            "or trusting a server. Start with check_server for a specific server."
+        ),
+        website_url="https://rohitdurbha.github.io/mcp-watcher/",
+    )
+
+    @mcp.tool(
+        name="check_server",
+        title="Check an MCP server",
+        annotations=ToolAnnotations(
+            readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False
+        ),
+    )
+    def check_server_tool(query: str, limit: int = 5) -> dict:
+        """Look up a server from the official MCP registry in the latest MCP Watcher scan.
+
+        Args:
+            query: Registry name such as io.github.owner/server, a repository URL, or part
+                of a name or title.
+            limit: Most registry entries to return, from 1 to 20.
+
+        Returns the scan status, how many tools were read, and each risk flag with the
+        exact text that raised it and a link to the source line.
+        """
+        return check_server(data, query, limit)
+
+    @mcp.tool(
+        name="search_flags",
+        title="Search risk flags",
+        annotations=ToolAnnotations(
+            readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False
+        ),
+    )
+    def search_flags_tool(
+        query: str = "", level: str | None = None, include_watch: bool = False, limit: int = 20
+    ) -> dict:
+        """Search flagged tools in the latest MCP Watcher scan.
+
+        Args:
+            query: Words to find in the tool name, repository, description, rule or evidence.
+            level: Only return flags at this level, one of high, medium or watch.
+            include_watch: Also return classifier-only flags, which are listed for review and
+                not counted.
+            limit: Most flags to return, from 1 to 100.
+        """
+        return search_flags(data, query, level, include_watch, limit)
+
+    @mcp.tool(
+        name="scan_summary",
+        title="Latest scan summary",
+        annotations=ToolAnnotations(
+            readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False
+        ),
+    )
+    def scan_summary_tool() -> dict:
+        """Totals from the latest MCP Watcher scan, with the date the data was produced."""
+        return scan_summary(data)
+
+    return mcp
+
+
+def main() -> None:
+    build_server().run("stdio")
+
+
+if __name__ == "__main__":
+    main()

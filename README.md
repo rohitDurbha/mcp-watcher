@@ -6,6 +6,29 @@ MCP Watcher reads the source code of every public server in the official MCP reg
 
 The live site is at **https://rohitdurbha.github.io/mcp-watcher/**, and it refreshes every morning.
 
+## Check a server before you install it
+
+MCP Watcher is also an MCP server, so an assistant can look up any server in the latest scan before you trust it. It reads only the published results on the site, so it never contacts or runs the servers it reports on. Add this entry to the MCP configuration of your client, which needs [uv](https://docs.astral.sh/uv/) installed.
+
+```json
+{
+  "mcpServers": {
+    "mcp-watcher": {
+      "command": "uvx",
+      "args": ["--from", "mcp-watcher[server] @ git+https://github.com/rohitDurbha/mcp-watcher", "mcp-watcher-server"]
+    }
+  }
+}
+```
+
+| Tool | What it answers |
+|---|---|
+| `check_server` | The scan status of a registry entry or repository, with every flag, the text that raised it and a link to the source line |
+| `search_flags` | Flagged tools that match a word, a rule or a level |
+| `scan_summary` | The totals and the date of the latest scan |
+
+Every tool is marked read-only, non-destructive, idempotent and closed-world, so clients can run it without asking first. Results are cached for an hour, and setting `MCP_WATCHER_DATA` to another URL or a local folder of the site data points the server somewhere else.
+
 ## How it works
 
 ```mermaid

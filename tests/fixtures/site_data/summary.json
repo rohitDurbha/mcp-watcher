@@ -1,0 +1,18 @@
+{
+ "generated_at": "2026-11-30T09:00:00Z",
+ "servers": 5,
+ "servers_with_repo": 4,
+ "repos_checked": 3,
+ "tools": 12,
+ "tools_unique": 9,
+ "flagged_unique": 1,
+ "levels": {
+  "high": 1,
+  "watch": 1
+ },
+ "new_flags": 0,
+ "cleared_flags": 0,
+ "model_version": "watcher-lr-2",
+ "extractor_version": 3,
+ "jobs": {}
+}

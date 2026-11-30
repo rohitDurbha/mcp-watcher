@@ -20,10 +20,12 @@ dependencies = [
 
 [project.optional-dependencies]
 ml = ["scikit-learn>=1.5"]       # classifier training and scoring (Phase 3)
-dev = ["pytest>=8", "ruff>=0.6", "scikit-learn>=1.5"]
+server = ["mcp>=2.3,<3"]         # official MCP SDK, needed only for mcp-watcher-server
+dev = ["pytest>=8", "ruff>=0.6", "scikit-learn>=1.5", "mcp>=2.3,<3"]
 
 [project.scripts]
 mcp-watcher = "mcp_watcher.cli:main"
+mcp-watcher-server = "mcp_watcher.server:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/mcp_watcher"]
