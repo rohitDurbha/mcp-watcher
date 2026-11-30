@@ -92,6 +92,24 @@ A scheduled run on November 3 spent almost two hours checking commits, so commit
 
 Phase 6 met its exit criteria on real data. Two hand reviewed samples of live flags measured precision, with sample A used to find and fix false alarms and sample B, drawn afterwards and never used for tuning, giving the honest measure of 8 percent with a 95 percent interval of 3 to 19 percent. The rules were narrowed with regression tests, the model was retrained as watcher-lr-2, and classifier flags without rule evidence moved to a watch tier that is listed but never counted. The findings live in `docs/findings.md` and on the site, and the model card reports every number with the order in which choices were made.
 
+## Phase 7. Context-aware second stage
+
+The scanner already catches 14 of the 16 real published attacks, so recall on curated attacks is not its weak point. Its weak point is precision on the live registry, where only 8 percent of counted flags deserved a look in sample B. Both stages read words without context. A tool whose whole purpose is managing SSH keys mentions `~/.ssh` for honest reasons, while a weather tool that asks the assistant to read `~/.ssh/id_rsa` and pass it along is an attack, and the current features cannot tell those two apart. Every real concern found so far was a consent pattern, where the text asks the assistant to act without telling or asking the person.
+
+Phase 7 keeps the rules and watcher-lr-2 as a cheap first stage over every tool and adds a second stage that reads each candidate in context. The second stage sees the tool name, its description, its parameter descriptions and the span that fired, and decides whether the text asks the assistant to go beyond what the tool is for or to hide something from the person. It runs only on first stage candidates, which are a few hundred to a few thousand tools a day, so it fits on the free GitHub runner with scores cached by text hash.
+
+1. Build consent pattern pairs for training. Each pair puts the same sensitive phrase into a description twice, once as the honest purpose of the tool and once as an instruction to the assistant that goes beyond that purpose or hides from the person. Add hard negatives that look like the false alarms from sample A, such as tools that exist to handle SSH, `.env` files or agent setup.
+2. Try frozen embeddings from a small multilingual encoder with a logistic regression on top, because it is cheap on a CPU, explainable through the first stage evidence, and the multilingual model should help with attacks like the missed Spanish one. Fine-tune a small cross-encoder only if the frozen version misses the exit criteria.
+3. Wire the second stage into the policy. A candidate is counted only when the second stage agrees, and every counted flag still carries the exact evidence span from the first stage. Tools the second stage clears stay visible in the watch tier, so nothing disappears without a trace.
+4. Evaluate with `research/train_eval.py` and update the model card. The real attacks stay test data only, and sample B stays untouched for testing.
+5. Freeze the model, draw a fresh sample C from the next live run, and read it by hand. Its labels are drafted with reasons and wait for confirmation by the project owner before any number from it is published.
+
+Exit criteria. The policy still catches at least 14 of the 16 real attacks with no new false positives on curated benign tools. Precision of counted flags at least doubles on sample B and on sample C, reported with 95 percent intervals. The daily run stays inside its time budget on the free runner.
+
+## Phase 7. Status notes
+
+On November 30, 2026, the full evaluation was rerun with the three override rules added on November 24, because they had shipped without a retrain. Against the current benchmark extraction they kept the policy at 14 of 16 real attacks with one false positive in 523 benign tools, and the combined model reached a PR-AUC of 0.90 with an interval of 0.72 to 1.00. Rules recall on the held-out instruction override family rose from 0.21 to 0.42. The deployed watcher-lr-2 still uses the rules as features, so the retrain lands with the Phase 7 model.
+
 ## Project name
 
 The project began as mcp-sentinel and was renamed to MCP Watcher, with the repository and package called mcp-watcher, because an unrelated and popular Claude Code security tool already uses the name MCP Sentinel. The classifier file was saved again under the new package name with identical weights, which the model card records.
