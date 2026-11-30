@@ -1,5 +1,7 @@
 # MCP Watcher
 
+[![M8ven Score](https://m8ven.ai/badge/mcp/rohitdurbha-mcp-watcher-fps9jc?v=65f0ab9ab3f13230146a0916c434fdf3)](https://m8ven.ai/mcp/rohitdurbha-mcp-watcher-fps9jc?s=readme)
+
 MCP Watcher reads the source code of every public server in the official MCP registry each day and marks tool descriptions that could steer an AI assistant against the person using it. Every MCP tool ships with a description that the model reads and the user rarely sees, which makes that text a quiet place to hide instructions. Each flag on the site shows the exact words that raised it, the rule or model that fired, and a link to the source line.
 
 The live site is at **https://rohitdurbha.github.io/mcp-watcher/**, and it refreshes every morning.
