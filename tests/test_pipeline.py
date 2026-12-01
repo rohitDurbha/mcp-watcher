@@ -489,3 +489,49 @@ def test_public_files_match_the_per_server_layout(tmp_path):
     assert summary["levels"]["high"] + summary["levels"]["medium"] == len(expected)
     largest = {r["repo_url"]: r for r in summary["largest_repos"]}
     assert largest[B]["servers"] == 4
+
+
+def _most_clones_at_once(tmp_path: Path, free: int) -> tuple[int, dict]:
+    import threading
+    import time
+
+    servers = [
+        Server(name=f"io.github.acme/s{i}", description="", version="1", repo_url=f"{A}{i}")
+        for i in range(6)
+    ]
+    heads = {s.repo_url: "a" * 40 for s in servers}
+    lock = threading.Lock()
+    active, most = 0, 0
+
+    def clone(url: str, cache: Path) -> tuple[Path, str]:
+        nonlocal active, most
+        with lock:
+            active += 1
+            most = max(most, active)
+        time.sleep(0.05)
+        with lock:
+            active -= 1
+        return FIXTURES / "python", heads[url]
+
+    summary = run_pipeline(
+        servers,
+        previous=None,
+        out=tmp_path / "out",
+        cache=tmp_path / "cache",
+        now="2026-11-02T00:00:00Z",
+        sources=Sources(remote_head=heads.__getitem__, clone=clone, disk_free=lambda _: free),
+        workers=4,
+    )
+    return most, summary
+
+
+def test_low_disk_makes_clones_wait_for_each_other(tmp_path):
+    """With little disk left a clone starts only after the others finish, and none is lost."""
+    most, summary = _most_clones_at_once(tmp_path, free=0)
+    assert most == 1
+    assert summary["jobs"] == {"ok": 6}
+
+
+def test_clones_run_side_by_side_when_disk_is_plentiful(tmp_path):
+    most, _ = _most_clones_at_once(tmp_path, free=2**50)
+    assert most > 1

@@ -81,6 +81,19 @@ Both versions replayed the cached snapshot of November 28 on a standard GitHub r
 
 The five public files from both versions had identical SHA-256 hashes, so the site and the data branch did not change by a single byte. Peak memory rose by about 0.27 GB, because the writer holds the text of each distinct tool while it merges the lists. Every case stayed far below the 16 GB on the runner, which points at the long write and not at memory as the likely cause of the lost runners. That cause is not proven yet, so the daily log now prints the peak memory of every run. The reliability goal counts as met once five scheduled runs in a row have passed.
 
+The first scheduled run with the compact cache, on December 1, 2026, read the old layout in about six minutes and then lost the runner again. It happened 25 minutes into extraction, with 3,700 of 4,972 changed repositories done and nothing left to write. That moved the suspicion from the cache to extraction itself. Extracting one large repository locally, such as oneuptime with its 5,000 parsed files, peaked at 2.4 GB in a single parser process. The extractor kept the syntax tree of every file until the end, and the runner keeps four such processes busy beside sixteen clones of up to 2.6 GB each.
+
+The extractor now keeps only the source and constants of each file and parses it again in the second pass. Parser processes restart after twenty folders so freed memory returns to the system, and a new clone waits while less than 6 GB of disk is free. Every progress line in the log now reports free memory and free disk, so any further lost runner leaves a trail.
+
+| Local check on 47 repositories | Wall time | Memory peak | Output |
+|---|---|---|---|
+| One large repository, old extractor | 20 s | 2.40 GB | 0 tools |
+| One large repository, new extractor | 20 s | 1.16 GB | 0 tools |
+| Pipeline with two parsers, old code | 36 s | 3.92 GB | reference |
+| Pipeline with two parsers, new code | 34 s | 2.17 GB | identical bytes |
+
+The 47 repositories were the 40 benchmark repositories, the five attack repositories and two of the slowest live ones. All 3,329 extracted tools matched the old extractor exactly, so the extractor version stays at 2 and no cached repository needs a rescan. The pipeline figures measure the rise in memory used by the whole system, including the parser processes.
+
 ## Phase 5. Public site
 
 A static site on GitHub Pages offers search, a page per server with flagged evidence, trend charts and a methodology page with a dispute link.

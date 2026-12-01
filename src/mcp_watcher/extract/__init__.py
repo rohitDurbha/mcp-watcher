@@ -93,24 +93,30 @@ def extract_repo(
     if not scan_root.is_dir():
         return result
 
-    units: list[tuple[Path, Any, Any, Scope]] = []
+    # The first pass keeps each file's source and constants but not its syntax tree, and the
+    # second pass parses the file again. Holding every tree of a 5,000 file repository at once
+    # took about 2.4 GB, and parsing twice costs almost nothing next to the clone.
+    units: list[tuple[Path, Any, bytes, Scope]] = []
     tables: dict[Any, dict] = {lang: {} for lang in _LANGS}
     for path, lang in iter_source_files(scan_root):
         try:
-            tree = _parse(lang, path, path.read_bytes())
+            source = path.read_bytes()
         except OSError:
             continue
+        tree = _parse(lang, path, source)
         if tree is None:
             continue
         scope = Scope(lang.constants(tree), tables[lang])
         register(tables[lang], scope)
-        units.append((path, lang, tree, scope))
+        units.append((path, lang, source, scope))
         result.files_scanned += 1
         result.languages[lang.LANGUAGE] += 1
+        del tree
 
     tools = result.tools
-    for path, lang, tree, scope in units:
+    for path, lang, source, scope in units:
         rel = path.relative_to(repo_root).as_posix()
+        tree = _parse(lang, path, source)
         for f in lang.extract(tree, scope):
             tools.append(
                 Tool(

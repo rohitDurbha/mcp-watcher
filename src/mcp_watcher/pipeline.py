@@ -13,6 +13,7 @@ import json
 import multiprocessing
 import shutil
 import sys
+import threading
 import time
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable
@@ -36,12 +37,17 @@ PROGRESS_EVERY = 100
 LARGEST_REPOS = 25
 SLOW_REPO_SECONDS = 60
 MAX_HEAD_FAILURES = 0.5  # a normal day sees about one repository in six unreachable
+# Below this much free disk a clone waits until the others finish. A shallow clone of a large
+# monorepo takes over 2 GB, and sixteen at once could fill the runner's disk.
+MIN_FREE_DISK = 6 * 2**30
+TASKS_PER_PARSER = 20  # parser processes restart after this many folders to hand memory back
 
 
 @dataclass(frozen=True)
 class Sources:
     remote_head: Callable[[str], str] = fetch.remote_head
     clone: Callable[[str, Path], tuple[Path, str]] = fetch.clone
+    disk_free: Callable[[Path], int] = lambda path: shutil.disk_usage(path).free
 
 
 @dataclass(frozen=True)
@@ -84,6 +90,24 @@ def _read_json(path: Path) -> dict:
 def _log(message: str) -> None:
     """Progress goes to stderr so long runs show where they are in the Actions log."""
     print(message, file=sys.stderr, flush=True)
+
+
+def _memory_available() -> float | None:
+    """Memory the system can still hand out, in GB, where Linux reports it."""
+    try:
+        for line in Path("/proc/meminfo").read_text().splitlines():
+            if line.startswith("MemAvailable:"):
+                return int(line.split()[1]) / 2**20
+    except OSError:
+        pass
+    return None
+
+
+def _room(disk_free: int) -> str:
+    """Free memory and disk for the progress log, so a lost runner leaves a trail."""
+    memory = _memory_available()
+    shown = f"{memory:.1f} GB" if memory is not None else "unknown"
+    return f"memory available {shown}, disk free {disk_free / 2**30:.1f} GB"
 
 
 # Steps
@@ -315,7 +339,9 @@ def run_pipeline(
         )
     stuck = sum(1 for _, err in heads.values() if err and "timed out" in err)
     took = time.monotonic() - started
-    _log(f"heads checked for {len(urls)} repos in {took:.0f}s, {stuck} timed out")
+    Path(cache).mkdir(parents=True, exist_ok=True)
+    room = _room(sources.disk_free(cache))
+    _log(f"heads checked for {len(urls)} repos in {took:.0f}s, {stuck} timed out, {room}")
 
     def reusable(job: Job) -> bool:
         prev = prev_jobs.get(job.key)
@@ -335,10 +361,30 @@ def run_pipeline(
             to_extract[job.repo_url].append(job)
 
     parsers = (
-        ProcessPoolExecutor(procs, mp_context=multiprocessing.get_context("spawn"))
+        ProcessPoolExecutor(
+            procs,
+            mp_context=multiprocessing.get_context("spawn"),
+            max_tasks_per_child=TASKS_PER_PARSER,
+        )
         if procs > 0
         else None
     )
+    cloning = 0
+    disk = threading.Condition()
+
+    def start_clone() -> None:
+        """Wait for disk space, unless no other clone is running to free some."""
+        nonlocal cloning
+        with disk:
+            while cloning and sources.disk_free(cache) < MIN_FREE_DISK:
+                disk.wait(timeout=5)
+            cloning += 1
+
+    def end_clone() -> None:
+        nonlocal cloning
+        with disk:
+            cloning -= 1
+            disk.notify_all()
 
     def extract(path: Path, url: str, commit: str, subfolder: str | None) -> Any:
         if parsers is None:
@@ -352,6 +398,13 @@ def run_pipeline(
         started = time.monotonic()
         if deadline is not None and started >= deadline:
             return None
+        start_clone()
+        try:
+            return _work(url, started)
+        finally:
+            end_clone()
+
+    def _work(url: str, started: float) -> tuple[list[tuple[Job, dict, list[Tool]]], float]:
         try:
             path, commit = sources.clone(url, cache)
         except FetchError as exc:
@@ -395,7 +448,8 @@ def run_pipeline(
                     if seconds >= SLOW_REPO_SECONDS:
                         _log(f"slow repo {futures[future]} took {seconds:.0f}s")
                 if done % PROGRESS_EVERY == 0 or done == len(futures):
-                    _log(f"extracted {done - skipped}/{len(futures)} repos")
+                    room = _room(sources.disk_free(cache))
+                    _log(f"extracted {done - skipped}/{len(futures)} repos, {room}")
     finally:
         if parsers is not None:
             parsers.shutdown()
