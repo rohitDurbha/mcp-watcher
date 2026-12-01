@@ -94,6 +94,8 @@ The extractor now keeps only the source and constants of each file and parses it
 
 The 47 repositories were the 40 benchmark repositories, the five attack repositories and two of the slowest live ones. All 3,329 extracted tools matched the old extractor exactly, so the extractor version stays at 2 and no cached repository needs a rescan. The pipeline figures measure the rise in memory used by the whole system, including the parser processes.
 
+A run started by hand on December 1 with these changes passed in 58 minutes of pipeline time. It read the old cache layout, checked 36,840 repositories, extracted 6,161 changed ones and scored 385,323 distinct tools behind 31.9 million server tools. Writing the outputs took two minutes, down from about 22 minutes on November 27 and 28. The main process peaked at 2.06 GB, and every progress line showed at least 10.8 GB of memory available. Free disk never fell below 81 GB, so the disk guard never had to hold a clone back. The data branch received the new snapshot, with 22 new flags and 4 cleared ones. The exact cause of the lost runners is still unproven, so the scheduled runs keep logging memory and disk until five pass in a row.
+
 ## Phase 5. Public site
 
 A static site on GitHub Pages offers search, a page per server with flagged evidence, trend charts and a methodology page with a dispute link.
