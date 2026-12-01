@@ -1,0 +1,54 @@
+name: phase7-second-stage
+
+# Runs the Phase 7 second stage experiment where the encoder weights can be downloaded.
+on:
+  workflow_dispatch:
+    inputs:
+      encoder:
+        description: "Sentence encoder on Hugging Face"
+        required: false
+        default: "intfloat/multilingual-e5-small"
+
+permissions:
+  contents: read
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      # The CPU build of torch is a fifth of the default download and is all the encoder needs.
+      - name: Install
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -e ".[ml]" "sentence-transformers>=3,<6"
+
+      - name: Extract the benchmark and attack repositories
+        run: |
+          mcp-watcher extract $(sed 's/^/--repo /' docs/benchmark_repos.txt) --out data/bench_tools.jsonl --report data/bench_report.jsonl
+          mcp-watcher extract $(sed 's/^/--repo /' datasets/attack_repos.txt) --out data/attack_tools.jsonl --report data/attack_report.jsonl
+
+      - name: Take the latest published flags for the review samples
+        run: |
+          git fetch --depth 1 origin data
+          git show origin/data:flagged.jsonl.gz > data/flagged.jsonl.gz
+
+      - name: Evaluate
+        env:
+          ENCODER: ${{ github.event.inputs.encoder }}
+        run: |
+          python research/second_stage.py --tools data/bench_tools.jsonl data/attack_tools.jsonl \
+            --flagged data/flagged.jsonl.gz --encoder "${ENCODER:-intfloat/multilingual-e5-small}" \
+            --out data/phase7_step2.json
+          echo "### Second stage results" >> "$GITHUB_STEP_SUMMARY"
+          echo '```json' >> "$GITHUB_STEP_SUMMARY"
+          cat data/phase7_step2.json >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          echo "RESULT_JSON $(jq -c . data/phase7_step2.json)"
