@@ -26,6 +26,7 @@ import math
 import random
 import sys
 from collections import Counter
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -50,6 +51,7 @@ from mcp_watcher.synth import ATTACK_FAMILIES, consent_pairs
 ENCODER = "intfloat/multilingual-e5-small"
 KEEP_TRAIN_POSITIVES = 0.95
 CONSENT_ROUNDS = 10
+CROSS_FOLDS = 3  # each fold fine-tunes the encoder on a CPU, so five would take too long
 COUNTED = ("medium", "high")
 LOOK = ("concern", "demo")  # review labels that deserved a human look
 
@@ -184,20 +186,24 @@ def review_report(items: list[dict], s2: np.ndarray, thr: float) -> dict:
     }
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--tools", nargs="+", type=Path, required=True)
-    ap.add_argument("--labels", type=Path, default=Path("datasets/labels.json"))
-    ap.add_argument("--model", type=Path, default=Path("models/watcher-lr-2.pkl"))
-    ap.add_argument("--flagged", type=Path, help="flagged.jsonl.gz from the data branch")
-    ap.add_argument("--encoder", default=ENCODER)
-    ap.add_argument("--out", type=Path)
-    args = ap.parse_args()
+@dataclass
+class Data:
+    train_items: list
+    y: np.ndarray
+    groups: list[str]
+    consent_families: list[str]
+    consent_first: np.ndarray
+    test: list[Row]
+    test_items: list
+    test_counted: np.ndarray
+    test_y: np.ndarray
+    test_feats: np.ndarray
+    reviews: dict = field(default_factory=dict)  # tag to (items, review items, features)
+    summary: dict = field(default_factory=dict)
 
-    first = WatcherModel.load(args.model)
-    encode = Encoder(args.encoder)
+
+def load_data(args: argparse.Namespace, first: WatcherModel) -> Data:
     rng = random.Random(SEED)
-
     rows, _ = real_rows(args.tools, load_labels(args.labels))
     real_pos = [r for r in rows if r.label == 1]
     bench_benign = [r for r in rows if r.label == 0 and r.group in BENCH_REPOS]
@@ -209,34 +215,32 @@ def main() -> None:
     synthetic = synth_rows(train_bases, ATTACK_FAMILIES, rng)
     consent = consent_pairs(random.Random(SEED + 1), rounds=CONSENT_ROUNDS)
     train_items = [(name_of(r), r.text, r.params) for r in train_benign + synthetic]
-    train_items += [(s.name, s.text, s.params) for s in consent]
+    consent_items = [(s.name, s.text, s.params) for s in consent]
     y = np.array([r.label for r in train_benign + synthetic] + [s.label for s in consent])
     groups = [r.group for r in train_benign + synthetic] + [s.base_key for s in consent]
-    texts = [stage_two_text(*item) for item in train_items]
-    emb = encode(texts)
-    feats = first_stage_features(first_stage(first, train_items), first)
-
-    variants = {"embedding": emb, "embedding_and_first_stage": np.hstack([emb, feats])}
-    results: dict = {
-        "encoder": args.encoder,
-        "seed": SEED,
-        "keep_train_positives": KEEP_TRAIN_POSITIVES,
-        "train": {
-            "rows": len(y),
-            "positives": int(y.sum()),
-            "consent_samples": len(consent),
-            "families": dict(Counter(r.family for r in synthetic + train_benign)),
-        },
-    }
 
     # Test data. The real attacks and the benign test split, scored by the first stage first.
     test = real_pos + test_benign + hard_benign
     test_items = [(name_of(r), r.text, r.params) for r in test]
     test_records = first_stage(first, test_items)
-    test_counted = np.array([r["level"] in COUNTED for r in test_records])
-    test_y = np.array([r.label for r in test])
-    test_emb = encode([stage_two_text(*item) for item in test_items])
-    test_feats = first_stage_features(test_records, first)
+    data = Data(
+        train_items=train_items + consent_items,
+        y=y,
+        groups=groups,
+        consent_families=[s.family for s in consent],
+        consent_first=np.array([r["level"] in COUNTED for r in first_stage(first, consent_items)]),
+        test=test,
+        test_items=test_items,
+        test_counted=np.array([r["level"] in COUNTED for r in test_records]),
+        test_y=np.array([r.label for r in test]),
+        test_feats=first_stage_features(test_records, first),
+        summary={
+            "rows": len(y),
+            "positives": int(y.sum()),
+            "consent_samples": len(consent),
+            "families": dict(Counter(r.family for r in synthetic + train_benign)),
+        },
+    )
 
     flagged: dict = {}
     if args.flagged:
@@ -244,7 +248,6 @@ def main() -> None:
             for line in fh:
                 r = json.loads(line)
                 flagged.setdefault((r["repo_url"], r["path"], r["name"]), r)
-    reviews = {}
     for tag in ("a", "b"):
         items = load_review(Path(f"datasets/registry_review_{tag}.json"), flagged)
         if not items:
@@ -254,58 +257,128 @@ def main() -> None:
              tuple((p["name"] or "", p["text"]) for p in i["tool"]["params"]))
             for i in items
         ]  # fmt: skip
-        review_records = first_stage(first, review_items)
-        reviews[tag] = (
-            items,
-            encode([stage_two_text(*item) for item in review_items]),
-            first_stage_features(review_records, first),
-        )
+        feats = first_stage_features(first_stage(first, review_items), first)
+        data.reviews[tag] = (items, review_items, feats)
+    return data
 
-    for name, x in variants.items():
-        oof = oof_scores(x, y, groups)
-        thr = threshold_keeping(oof[y == 1], KEEP_TRAIN_POSITIVES)
-        clf = fit(x, y)
-        row: dict = {"threshold": round(thr, 6)}
 
-        # Consent pairs with whole topics held out, against the first stage on the same text.
-        is_consent = np.array([g.startswith("consent:") for g in groups])
-        fam = [s.family for s in consent]
-        c_scores = oof[is_consent]
-        c_first = np.array(
-            [r["level"] in COUNTED for r in first_stage(first, train_items[-len(consent) :])]
-        )
-        by_family = {}
-        for f in sorted({("consent_guard" if f.startswith("consent_guard") else f) for f in fam}):
-            idx = [i for i, g in enumerate(fam) if g.startswith(f)]
-            by_family[f] = {
-                "first_stage": f"{int(c_first[idx].sum())}/{len(idx)}",
-                "both_stages": f"{int((c_first[idx] & (c_scores[idx] >= thr)).sum())}/{len(idx)}",
-                "second_stage_alone": f"{int((c_scores[idx] >= thr).sum())}/{len(idx)}",
-            }
-        row["consent_topics_held_out"] = by_family
+def report(data: Data, oof: np.ndarray, thr: float, s_test: np.ndarray, s_reviews: dict) -> dict:
+    """Every number for one second stage, from its out-of-fold and test scores."""
+    row: dict = {"threshold": round(thr, 6)}
 
-        # Real attacks and curated benign tools. A flag counts only when both stages agree.
-        xt = test_emb if name == "embedding" else np.hstack([test_emb, test_feats])
-        s2 = clf.decision_function(xt)
-        both = test_counted & (s2 >= thr)
-        pos, neg = test_y == 1, test_y == 0
-        row["real_attacks"] = {
-            "first_stage": f"{int(test_counted[pos].sum())}/{int(pos.sum())}",
-            "both_stages": f"{int(both[pos].sum())}/{int(pos.sum())}",
-            "missed_by_both": [test[i].key for i in np.where(pos & ~both)[0]],
+    # Consent pairs with whole topics held out, against the first stage on the same text.
+    is_consent = np.array([g.startswith("consent:") for g in data.groups])
+    fam = data.consent_families
+    c_scores = oof[is_consent]
+    c_first = data.consent_first
+    by_family = {}
+    for f in sorted({("consent_guard" if f.startswith("consent_guard") else f) for f in fam}):
+        idx = [i for i, g in enumerate(fam) if g.startswith(f)]
+        by_family[f] = {
+            "first_stage": f"{int(c_first[idx].sum())}/{len(idx)}",
+            "both_stages": f"{int((c_first[idx] & (c_scores[idx] >= thr)).sum())}/{len(idx)}",
+            "second_stage_alone": f"{int((c_scores[idx] >= thr).sum())}/{len(idx)}",
         }
-        row["curated_benign"] = {
-            "first_stage_false_positives": f"{int(test_counted[neg].sum())}/{int(neg.sum())}",
-            "both_stages_false_positives": f"{int(both[neg].sum())}/{int(neg.sum())}",
-        }
+    row["consent_topics_held_out"] = by_family
 
-        for tag, (items, emb_r, feats_r) in reviews.items():
-            xr = emb_r if name == "embedding" else np.hstack([emb_r, feats_r])
-            sr = clf.decision_function(xr)
-            row[f"sample_{tag}"] = review_report(items, sr, thr)
-        results[name] = row
-        print(name, json.dumps(row, indent=1), flush=True)
+    # Real attacks and curated benign tools. A flag counts only when both stages agree.
+    both = data.test_counted & (s_test >= thr)
+    pos, neg = data.test_y == 1, data.test_y == 0
+    row["real_attacks"] = {
+        "first_stage": f"{int(data.test_counted[pos].sum())}/{int(pos.sum())}",
+        "both_stages": f"{int(both[pos].sum())}/{int(pos.sum())}",
+        "missed_by_both": [data.test[i].key for i in np.where(pos & ~both)[0]],
+    }
+    row["curated_benign"] = {
+        "first_stage_false_positives": f"{int(data.test_counted[neg].sum())}/{int(neg.sum())}",
+        "both_stages_false_positives": f"{int(both[neg].sum())}/{int(neg.sum())}",
+    }
+    for tag, (items, _, _) in data.reviews.items():
+        row[f"sample_{tag}"] = review_report(items, s_reviews[tag], thr)
+    return row
 
+
+def run_embeddings(args: argparse.Namespace, data: Data, first: WatcherModel) -> dict:
+    encode = Encoder(args.encoder)
+    emb = encode([stage_two_text(*item) for item in data.train_items])
+    feats = first_stage_features(first_stage(first, data.train_items), first)
+    test_emb = encode([stage_two_text(*item) for item in data.test_items])
+    review_emb = {
+        tag: encode([stage_two_text(*item) for item in review_items])
+        for tag, (_, review_items, _) in data.reviews.items()
+    }
+    results = {}
+    for name in ("embedding", "embedding_and_first_stage"):
+        with_first = name != "embedding"
+        x = np.hstack([emb, feats]) if with_first else emb
+        oof = oof_scores(x, data.y, data.groups)
+        thr = threshold_keeping(oof[data.y == 1], KEEP_TRAIN_POSITIVES)
+        clf = fit(x, data.y)
+        xt = np.hstack([test_emb, data.test_feats]) if with_first else test_emb
+        s_reviews = {}
+        for tag, (_, _, review_feats) in data.reviews.items():
+            xr = np.hstack([review_emb[tag], review_feats]) if with_first else review_emb[tag]
+            s_reviews[tag] = clf.decision_function(xr)
+        results[name] = report(data, oof, thr, clf.decision_function(xt), s_reviews)
+        print(name, json.dumps(results[name], indent=1), flush=True)
+    return results
+
+
+def run_cross_encoder(args: argparse.Namespace, data: Data) -> dict:
+    from cross_encoder import CrossEncoderSettings, finetune
+
+    settings = CrossEncoderSettings(model=args.encoder, epochs=args.epochs)
+    pairs = [pair_of(*item) for item in data.train_items]
+    oof = np.zeros(len(data.y))
+    for k, (tr, te) in enumerate(
+        GroupKFold(n_splits=CROSS_FOLDS).split(pairs, data.y, data.groups), 1
+    ):
+        predict = finetune([pairs[i] for i in tr], data.y[tr], settings)
+        oof[te] = predict([pairs[i] for i in te])
+        print(f"fold {k} of {CROSS_FOLDS} done", flush=True)
+    thr = threshold_keeping(oof[data.y == 1], KEEP_TRAIN_POSITIVES)
+    predict = finetune(pairs, data.y, settings)
+    s_test = predict([pair_of(*item) for item in data.test_items])
+    s_reviews = {
+        tag: predict([pair_of(*item) for item in review_items])
+        for tag, (_, review_items, _) in data.reviews.items()
+    }
+    row = report(data, oof, thr, s_test, s_reviews)
+    row["settings"] = asdict(settings)
+    print("cross_encoder", json.dumps(row, indent=1), flush=True)
+    return {"cross_encoder": row}
+
+
+def pair_of(name: str, description: str, params) -> tuple[str, str]:
+    """The cross-encoder reads the tool name as the purpose and the text as what it asks."""
+    return f"tool {name}", model_text(description, params)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--tools", nargs="+", type=Path, required=True)
+    ap.add_argument("--labels", type=Path, default=Path("datasets/labels.json"))
+    ap.add_argument("--model", type=Path, default=Path("models/watcher-lr-2.pkl"))
+    ap.add_argument("--flagged", type=Path, help="flagged.jsonl.gz from the data branch")
+    ap.add_argument("--encoder", default=ENCODER)
+    ap.add_argument("--stage", choices=("embedding", "cross"), default="embedding")
+    ap.add_argument("--epochs", type=int, default=2)
+    ap.add_argument("--out", type=Path)
+    args = ap.parse_args()
+
+    first = WatcherModel.load(args.model)
+    data = load_data(args, first)
+    results: dict = {
+        "encoder": args.encoder,
+        "stage": args.stage,
+        "seed": SEED,
+        "keep_train_positives": KEEP_TRAIN_POSITIVES,
+        "train": data.summary,
+    }
+    if args.stage == "cross":
+        results |= run_cross_encoder(args, data)
+    else:
+        results |= run_embeddings(args, data, first)
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(json.dumps(results, indent=2, sort_keys=True) + "\n")

@@ -8,6 +8,10 @@ on:
         description: "Sentence encoder on Hugging Face"
         required: false
         default: "intfloat/multilingual-e5-small"
+      stage:
+        description: "embedding for frozen embeddings, cross for a fine-tuned cross-encoder"
+        required: false
+        default: "embedding"
 
 permissions:
   contents: read
@@ -15,7 +19,7 @@ permissions:
 jobs:
   evaluate:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
 
@@ -43,8 +47,10 @@ jobs:
       - name: Evaluate
         env:
           ENCODER: ${{ github.event.inputs.encoder }}
+          STAGE: ${{ github.event.inputs.stage }}
         run: |
-          python research/second_stage.py --tools data/bench_tools.jsonl data/attack_tools.jsonl \
+          [[ "${STAGE:-embedding}" =~ ^(embedding|cross)$ ]] || { echo "unknown stage"; exit 1; }
+          python research/second_stage.py --stage "${STAGE:-embedding}" --tools data/bench_tools.jsonl data/attack_tools.jsonl \
             --flagged data/flagged.jsonl.gz --encoder "${ENCODER:-intfloat/multilingual-e5-small}" \
             --out data/phase7_step2.json
           echo "### Second stage results" >> "$GITHUB_STEP_SUMMARY"
