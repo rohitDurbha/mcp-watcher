@@ -139,6 +139,8 @@ Step 1 is done. The function `consent_pairs` in `synth.py` builds four samples f
 
 The current first stage cannot tell these cases apart, as `research/consent_eval.py` shows on 480 samples. It counted 40 of 120 honest uses and 30 of 120 guarded uses as flags, and it missed 104 of 240 consent violations. These numbers come from synthetic development data, so they describe a weakness and say nothing about live precision. The embedding experiment in step 2 needs encoder weights from Hugging Face, so it will run inside GitHub Actions where that download works.
 
+Step 2 ran on December 1, 2026 with frozen multilingual-e5-small embeddings and a logistic regression on top. The model card gives the full table, and `docs/results/phase7_step2.json` holds the raw output. The embedding stage kept 12 of the 16 real attacks that the first stage caught 13 of, and it cleared the one curated benign false positive. Precision of counted flags rose from 19 to 24 percent on sample A and from 9 to 10 percent on sample B. Both changes sit well inside the overlapping 95 percent intervals, so the frozen version misses the exit criteria. Held out by topic, the stage passed three in four honest and guarded consent samples, which shows that frozen embeddings do not capture consent. The next move is fine-tuning a small cross-encoder on the same training rows, as step 2 planned for this outcome.
+
 ## Project name
 
 The project began as mcp-sentinel and was renamed to MCP Watcher, with the repository and package called mcp-watcher, because an unrelated and popular coding assistant security tool already uses the name MCP Sentinel. The classifier file was saved again under the new package name with identical weights, which the model card records.

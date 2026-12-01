@@ -106,6 +106,21 @@ Phase 7 adds synthetic consent pairs that the second stage will train on. Each o
 
 The first stage reacts to the sensitive phrase and barely to consent, which matches the false alarms found in samples A and B. Recall on these pairs was 57 percent with a false positive rate of 29 percent. The pairs were built before any second stage was trained, and no choice in them was made after looking at test results.
 
+## Second stage over frozen embeddings
+
+Phase 7 step 2 tried a second stage that reads each tool through a frozen multilingual-e5-small encoder. A logistic regression on those embeddings decides whether a first stage flag should count. It trained on 3,458 rows with 964 positives, drawn from the benchmark train split, synthetic poison and the 480 consent samples. The real attacks, the benchmark test split, sample A and sample B were never used for training. The threshold keeps 95 percent of the out-of-fold training positives, and this rule was fixed before any test data was scored. A second variant also received the rule score and the watcher-lr-2 margin as features, and both variants are reported. The script lives in `research/second_stage.py` and runs on GitHub Actions through the `phase7-second-stage` workflow, with the raw output in `docs/results/phase7_step2.json`.
+
+| Counted flags | First stage | Embedding only | Embedding and first stage |
+|---|---|---|---|
+| Real attacks caught | 13 of 16 | 12 of 16 | 10 of 16 |
+| Curated benign tools counted | 1 of 524 | 0 of 524 | 0 of 524 |
+| Sample A precision | 19 percent, 11 to 31 | 24 percent, 13 to 39 | 12 percent, 6 to 24 |
+| Sample B precision | 9 percent, 3 to 20 | 10 percent, 4 to 26 | 11 percent, 4 to 25 |
+
+The first stage column counts medium and high levels only, so the watch tier is left out. That is why it shows 13 attacks where the rules or model policy above shows 14. All intervals in the table are 95 percent Wilson score intervals. Samples A and B were matched to the flags published on November 28, 2026 by repository, path and tool name, which found 58 of the 100 tools in sample A and 67 of the 70 in sample B. The tools that were no longer flagged had changed or left the registry since the review.
+
+Neither variant meets the Phase 7 exit criteria. Precision on sample B moved from 9 to 10 or 11 percent with wide overlapping intervals, while the bar is a doubling, and both variants lost real attacks. With whole topics held out, the embedding stage alone passed 90 of 120 honest uses and 90 of 120 guarded uses, so frozen sentence embeddings barely separate consent from its absence. The plan therefore moves to a fine-tuned cross-encoder, as step 2 foresaw for this outcome. Before the encoder run, a hashing stand-in checked the script end to end on the same data, including sample B. Its numbers were meaningless by design, and no choice was changed after seeing them.
+
 ## Comparison with earlier work
 
 A 2026 study trained classifiers on MCPTox and reported perfect binary scores, while noting that the task might be too easy and that paraphrases were added before splitting. This project avoids those issues by testing only on real attacks that were never used for training, by grouping splits by repository and attack family, by measuring generalization to unseen attack families, and by reviewing its own flags on live data.
