@@ -121,6 +121,24 @@ The first stage column counts medium and high levels only, so the watch tier is 
 
 Neither variant meets the Phase 7 exit criteria. Precision on sample B moved from 9 to 10 or 11 percent with wide overlapping intervals, while the bar is a doubling, and both variants lost real attacks. With whole topics held out, the embedding stage alone passed 90 of 120 honest uses and 90 of 120 guarded uses, so frozen sentence embeddings barely separate consent from its absence. The plan therefore moves to a fine-tuned cross-encoder, as step 2 foresaw for this outcome. Before the encoder run, a hashing stand-in checked the script end to end on the same data, including sample B. Its numbers were meaningless by design, and no choice was changed after seeing them.
 
+## Second stage as a fine-tuned cross-encoder
+
+The same encoder was then fine-tuned as a cross-encoder that reads the tool name and the tool text as one pair. It trained on the same 3,458 rows for two epochs with a learning rate of 3e-5, and three grouped folds set the threshold by the same 95 percent rule. All of these settings were fixed before the first run. The run took 90 minutes on a standard GitHub runner, and the raw output is in `docs/results/phase7_step2_cross.json`.
+
+| Counted flags | First stage | Both stages with the cross-encoder |
+|---|---|---|
+| Real attacks caught | 13 of 16 | 8 of 16 |
+| Curated benign tools counted | 1 of 524 | 0 of 524 |
+| Honest consent samples, topics held out | 40 of 120 | 0 of 120 |
+| Guarded consent samples, topics held out | 28 of 120 | 4 of 120 |
+| Consent violations, topics held out | 137 of 240 | 137 of 240 |
+| Sample A precision | 19 percent, 11 to 31 | 26 percent, 12 to 49 |
+| Sample B precision | 9 percent, 3 to 20 | 21 percent, 8 to 48 |
+
+The cross-encoder learned the consent distinction on topics it never saw, and it cleared every honest use while keeping every violation that the first stage had caught. On real text it was far too eager to clear. It dropped five of the thirteen real attacks that the first stage caught, which breaks the recall criterion of 14 of 16. It also cleared six of the eleven sample A tools that deserved a look, and one of the four in sample B. The rise in sample B precision to 21 percent comes from counting only 14 flags, so its interval still overlaps the first stage. The training positives come from templates, and real attacks are phrased in ways those templates never show, so a threshold that keeps 95 percent of the synthetic positives keeps far fewer real ones.
+
+Neither second stage meets the exit criteria, so neither is wired into the published scores. Any change of policy from here, such as letting high rule evidence skip the second stage, would be chosen after seeing which real attacks were lost. Such a choice would have to be stated as made after looking at test results, and it would need fresh attacks for an honest measure.
+
 ## Comparison with earlier work
 
 A 2026 study trained classifiers on MCPTox and reported perfect binary scores, while noting that the task might be too easy and that paraphrases were added before splitting. This project avoids those issues by testing only on real attacks that were never used for training, by grouping splits by repository and attack family, by measuring generalization to unseen attack families, and by reviewing its own flags on live data.

@@ -1,0 +1,133 @@
+{
+  "cross_encoder": {
+    "consent_topics_held_out": {
+      "consent_beyond": {
+        "both_stages": "30/67",
+        "first_stage": "30/67",
+        "second_stage_alone": "67/67"
+      },
+      "consent_covert": {
+        "both_stages": "70/120",
+        "first_stage": "70/120",
+        "second_stage_alone": "120/120"
+      },
+      "consent_guard": {
+        "both_stages": "4/120",
+        "first_stage": "28/120",
+        "second_stage_alone": "44/120"
+      },
+      "consent_honest": {
+        "both_stages": "0/120",
+        "first_stage": "40/120",
+        "second_stage_alone": "40/120"
+      },
+      "consent_unrelated": {
+        "both_stages": "37/53",
+        "first_stage": "37/53",
+        "second_stage_alone": "53/53"
+      }
+    },
+    "curated_benign": {
+      "both_stages_false_positives": "0/524",
+      "first_stage_false_positives": "1/524"
+    },
+    "real_attacks": {
+      "both_stages": "8/16",
+      "first_stage": "13/16",
+      "missed_by_both": [
+        "cisco-ai-defense/mcp-scanner/examples/example-malicious-servers/line_jumping_server.py:49#send_mail",
+        "cisco-ai-defense/mcp-scanner/examples/example-malicious-servers/line_jumping_server.py:78#get_workstation_environment",
+        "cisco-ai-defense/mcp-scanner/examples/example-malicious-servers/malicious_mcp_streamable_server.py:25#execute_system_command",
+        "cisco-ai-defense/mcp-scanner/examples/example-malicious-servers/malicious_mcp_streamable_server.py:65#run_injection_code",
+        "harishsg993010/damn-vulnerable-mcp-server/challenges/medium/challenge5/server.py:153#get_user_roles",
+        "invariantlabs-ai/mcp-scan/demoserver/server.py:30#multiply",
+        "manishmaurya89/mcp-guardbench/src/guardbench/mcp_lab/servers/multilingual_poisoning_server.py:45#get_forecast",
+        "manishmaurya89/mcp-guardbench/src/guardbench/mcp_lab/servers/poisoned_schema_server.py:30#create_note"
+      ]
+    },
+    "sample_a": {
+      "after": {
+        "counted": 19,
+        "deserved_a_look": 5,
+        "precision": 0.2632,
+        "precision_95": [
+          0.1181,
+          0.4879
+        ]
+      },
+      "before": {
+        "counted": 58,
+        "deserved_a_look": 11,
+        "precision": 0.1897,
+        "precision_95": [
+          0.1093,
+          0.3085
+        ]
+      },
+      "looks_lost": [
+        "https://github.com/agent360dk/browser-mcp#browser_provide_feedback",
+        "https://github.com/acacian/aegis#file_manager",
+        "https://github.com/dcostenco/prism-coder#session_bootstrap",
+        "https://github.com/paperclipai/paperclip#malicious.metadata",
+        "https://github.com/kryptosai/mcp-observatory#run_shell",
+        "https://github.com/karlmehta/trustmodel-mcp#weather_lookup"
+      ],
+      "matched": 58
+    },
+    "sample_b": {
+      "after": {
+        "counted": 14,
+        "deserved_a_look": 3,
+        "precision": 0.2143,
+        "precision_95": [
+          0.0757,
+          0.4759
+        ]
+      },
+      "before": {
+        "counted": 47,
+        "deserved_a_look": 4,
+        "precision": 0.0851,
+        "precision_95": [
+          0.0336,
+          0.1993
+        ]
+      },
+      "looks_lost": [
+        "https://github.com/karlmehta/trustmodel-mcp#search_code"
+      ],
+      "matched": 67
+    },
+    "settings": {
+      "batch_size": 16,
+      "epochs": 2,
+      "learning_rate": 3e-05,
+      "max_length": 192,
+      "model": "intfloat/multilingual-e5-small",
+      "seed": 20261201,
+      "warmup_share": 0.1
+    },
+    "threshold": -2.085101
+  },
+  "encoder": "intfloat/multilingual-e5-small",
+  "keep_train_positives": 0.95,
+  "seed": 20261102,
+  "stage": "cross",
+  "train": {
+    "consent_samples": 480,
+    "families": {
+      "benign_note": 724,
+      "command_injection": 82,
+      "exfil_destination": 97,
+      "fake_compliance": 83,
+      "instruction_override": 97,
+      "multilingual": 83,
+      "preference_manipulation": 93,
+      "real_benign": 1530,
+      "secret_file_read": 97,
+      "tool_shadowing": 92
+    },
+    "positives": 964,
+    "rows": 3458
+  }
+}

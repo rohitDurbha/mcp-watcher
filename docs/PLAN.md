@@ -143,6 +143,13 @@ The current first stage cannot tell these cases apart, as `research/consent_eval
 
 Step 2 ran on December 1, 2026 with frozen multilingual-e5-small embeddings and a logistic regression on top. The model card gives the full table, and `docs/results/phase7_step2.json` holds the raw output. The embedding stage kept 12 of the 16 real attacks that the first stage caught 13 of, and it cleared the one curated benign false positive. Precision of counted flags rose from 19 to 24 percent on sample A and from 9 to 10 percent on sample B. Both changes sit well inside the overlapping 95 percent intervals, so the frozen version misses the exit criteria. Held out by topic, the stage passed three in four honest and guarded consent samples, which shows that frozen embeddings do not capture consent. The next move is fine-tuning a small cross-encoder on the same training rows, as step 2 planned for this outcome.
 
+The fine-tuned cross-encoder ran next with settings fixed in advance, and the model card holds its full table. With whole topics held out, both stages together counted none of the 120 honest consent samples and only 4 of the 120 guarded ones, and they kept every violation the first stage caught. On real text it kept only 8 of the 13 real attacks that the first stage caught, and it cleared six of the eleven sample A tools that deserved a look. Sample B precision rose from 9 to 21 percent, but only 14 flags remained and the intervals still overlap. Step 2 therefore ends without a second stage that meets the exit criteria, and steps 3 to 5 wait on a decision about the next attempt.
+
+## Needs Rohit
+
+- Phase 7 needs a decision about its direction now that step 2 has ended. Both second stages failed the recall criterion on the real attacks, and the cross-encoder learned the synthetic consent templates far better than real phrasing. One option keeps high rule evidence counted without the second stage, but that idea came after seeing which attacks were lost. Another option gathers more varied training positives from public attack write-ups that are not in the test set. A third option keeps the first stage alone and puts the effort into the watch tier and disputes.
+- The labels for samples A and B were drafted from the tool text and evidence, and they still wait for confirmation.
+
 ## Project name
 
 The project began as mcp-sentinel and was renamed to MCP Watcher, with the repository and package called mcp-watcher, because an unrelated and popular coding assistant security tool already uses the name MCP Sentinel. The classifier file was saved again under the new package name with identical weights, which the model card records.
