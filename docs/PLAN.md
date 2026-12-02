@@ -96,6 +96,18 @@ The 47 repositories were the 40 benchmark repositories, the five attack reposito
 
 A run started by hand on December 1 with these changes passed in 58 minutes of pipeline time. It read the old cache layout, checked 36,840 repositories, extracted 6,161 changed ones and scored 385,323 distinct tools behind 31.9 million server tools. Writing the outputs took two minutes, down from about 22 minutes on November 27 and 28. The main process peaked at 2.06 GB, and every progress line showed at least 10.8 GB of memory available. Free disk never fell below 81 GB, so the disk guard never had to hold a clone back. The data branch received the new snapshot, with 22 new flags and 4 cleared ones. The exact cause of the lost runners is still unproven, so the scheduled runs keep logging memory and disk until five pass in a row.
 
+The scheduled run on December 2, 2026 extracted 1,700 of 1,768 changed repositories in 23 minutes and then went silent for more than four hours. The job limit cancelled it at five hours, so nothing was published that day. The cause was the parser pool itself, which restarted its worker processes after twenty folders to return memory. On Python 3.12, which the runner uses, that restart can leave the pool with no workers while tasks still wait. A local stress test with the same pattern hung three times out of three on Python 3.12 and finished every time on Python 3.13. The old pipeline also hung for over sixteen minutes on 48 real repositories under Python 3.12, with its main process idle and no parser alive.
+
+Each folder is now parsed in its own short-lived process, forked from a server that has already loaded the extractor. The process returns all of its memory when it exits, and it is killed after ten minutes, so a parse that never ends fails one repository and the run carries on. Tests cover a crash inside the child and a parse that sleeps for an hour, and the same stress pattern finished 3,000 tasks in 56 seconds on Python 3.12.
+
+| Local check on 48 repositories with two parsers | Python | Wall time | Memory rise | Output |
+|---|---|---|---|---|
+| Shared pool that restarts workers, old code | 3.12 | hung past 16 min | not measured | none |
+| Shared pool that restarts workers, old code | 3.13 | 3 min 32 s | 3.26 GB | reference |
+| One process per folder, new code | 3.12 | 3 min 32 s | 3.20 GB | identical rows |
+
+The 48 repositories were the 40 benchmark repositories, the five attack repositories and three of the slowest live ones, two of which timed out while cloning in both runs. The rows of every data file matched exactly, and the compressed bytes differed only because the two interpreters ship different zlib builds. The extractor output cannot change, so the extractor version stays at 2. The run of December 2 counts as a failure, so the count of five passing scheduled runs starts again with the run of December 3.
+
 ## Phase 5. Public site
 
 A static site on GitHub Pages offers search, a page per server with flagged evidence, trend charts and a methodology page with a dispute link.

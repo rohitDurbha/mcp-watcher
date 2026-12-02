@@ -1,5 +1,6 @@
 import gzip
 import json
+import time
 from pathlib import Path
 
 import pytest
@@ -287,6 +288,53 @@ def test_process_pool_gives_the_same_tools_as_threads(tmp_path):
         procs=2,
     )
     assert (out / "tools.jsonl.gz").read_bytes() == (threaded / "tools.jsonl.gz").read_bytes()
+
+
+def hang_on_ts(path, *, repo_url, **kwargs):
+    """Stands in for a parse that never ends, at module level so a child process can load it."""
+    from mcp_watcher.extract import extract_repo
+
+    if repo_url == B:
+        import time
+
+        time.sleep(3600)
+    if repo_url == "crash":
+        raise AttributeError("boom")
+    return extract_repo(path, repo_url=repo_url, **kwargs)
+
+
+def test_parse_in_child_reports_errors_and_kills_a_parse_that_never_ends():
+    from mcp_watcher.pipeline import ParseFailed, parse_in_child
+
+    found = parse_in_child(hang_on_ts, FIXTURES / "python", repo_url=A, commit="a" * 40)
+    assert found.tools
+    with pytest.raises(ParseFailed, match=r"^AttributeError: boom$"):
+        parse_in_child(hang_on_ts, FIXTURES / "python", repo_url="crash", commit="a" * 40)
+    started = time.monotonic()
+    with pytest.raises(ParseFailed, match="longer than 2s"):
+        parse_in_child(hang_on_ts, FIXTURES / "ts", repo_url=B, commit="b" * 40, timeout=2)
+    assert time.monotonic() - started < 30
+
+
+def test_a_parse_that_never_ends_fails_one_repo_and_the_run_finishes(tmp_path, monkeypatch):
+    import mcp_watcher.pipeline as pipeline
+
+    monkeypatch.setattr(pipeline, "extract_repo", hang_on_ts)
+    forge = FakeForge({A: "a" * 40, B: "b" * 40})
+    summary = run_pipeline(
+        SERVERS,
+        previous=None,
+        out=tmp_path / "out",
+        cache=tmp_path / "cache",
+        now="2026-11-02T00:00:00Z",
+        sources=Sources(remote_head=forge.remote_head, clone=forge.clone),
+        procs=2,
+        extract_timeout=3,
+    )
+    assert summary["jobs"] == {"no_repo": 1, "ok": 1, "extract_failed": 1}
+    state = json.loads((tmp_path / "out" / "state.json").read_text())
+    failed = [j for j in state["jobs"].values() if j["status"] == "extract_failed"]
+    assert failed[0]["error"] == "parsing took longer than 3s"
 
 
 def test_summary_counts_unique_tools_and_names_the_largest_repos(tmp_path):

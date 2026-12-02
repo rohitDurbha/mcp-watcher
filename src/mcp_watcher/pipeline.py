@@ -17,7 +17,7 @@ import threading
 import time
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable
-from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -40,7 +40,9 @@ MAX_HEAD_FAILURES = 0.5  # a normal day sees about one repository in six unreach
 # Below this much free disk a clone waits until the others finish. A shallow clone of a large
 # monorepo takes over 2 GB, and sixteen at once could fill the runner's disk.
 MIN_FREE_DISK = 6 * 2**30
-TASKS_PER_PARSER = 20  # parser processes restart after this many folders to hand memory back
+# Each folder is parsed in its own short-lived process, which hands its memory back on exit and
+# can be killed if it never finishes. The slowest folder on a live run took under five minutes.
+EXTRACT_TIMEOUT = 600
 
 
 @dataclass(frozen=True)
@@ -56,6 +58,50 @@ class Job:
     server_name: str
     repo_url: str | None
     subfolder: str | None
+
+
+class ParseFailed(RuntimeError):
+    """Parsing one folder failed inside its child process."""
+
+
+def _parse_child(conn: Any, target: Callable[..., Any], args: tuple, kwargs: dict) -> None:
+    try:
+        conn.send(("ok", target(*args, **kwargs)))
+    except BaseException as exc:  # reported to the parent, which marks the folder failed
+        conn.send(("error", f"{type(exc).__name__}: {exc}"))
+    finally:
+        conn.close()
+
+
+def parse_in_child(
+    target: Callable[..., Any], *args: Any, timeout: float = EXTRACT_TIMEOUT, **kwargs: Any
+) -> Any:
+    """Run ``target`` in a fresh process and kill it after ``timeout`` seconds.
+
+    A shared ProcessPoolExecutor that recycled its workers deadlocked on Python 3.12 and held
+    the December 2, 2026 run until the job limit. A process per folder cannot deadlock that
+    way, returns all of its memory on exit, and stops a parse that never ends.
+    """
+    ctx = multiprocessing.get_context("forkserver")
+    receive, send = ctx.Pipe(duplex=False)
+    child = ctx.Process(target=_parse_child, args=(send, target, args, kwargs), daemon=True)
+    child.start()
+    send.close()
+    try:
+        if not receive.poll(timeout):
+            raise ParseFailed(f"parsing took longer than {timeout:.0f}s")
+        kind, value = receive.recv()
+    except EOFError:
+        child.join(5)
+        raise ParseFailed(f"parser process exited with code {child.exitcode}") from None
+    finally:
+        receive.close()
+        if child.is_alive():
+            child.kill()
+        child.join()
+    if kind == "error":
+        raise ParseFailed(value)
+    return value
 
 
 # Files
@@ -297,12 +343,14 @@ def run_pipeline(
     workers: int = 8,
     procs: int = 0,
     budget_seconds: float | None = None,
+    extract_timeout: float = EXTRACT_TIMEOUT,
 ) -> dict:
     """Run one snapshot.
 
-    ``procs`` moves parsing into that many processes, because parsing is CPU bound and threads
-    share one core. After ``budget_seconds`` no new repo is started, and the jobs left over are
-    published as ``pending`` so the run still finishes and the next one picks them up.
+    ``procs`` moves parsing into up to that many child processes at once, because parsing is
+    CPU bound and threads share one core. A child is killed after ``extract_timeout`` seconds.
+    After ``budget_seconds`` no new repo is started, and the jobs left over are published as
+    ``pending`` so the run still finishes and the next one picks them up.
     """
     sources = sources or Sources()
     deadline = None if budget_seconds is None else time.monotonic() + budget_seconds
@@ -360,15 +408,9 @@ def run_pipeline(
         if job.repo_url and heads[job.repo_url][0] and not reusable(job):
             to_extract[job.repo_url].append(job)
 
-    parsers = (
-        ProcessPoolExecutor(
-            procs,
-            mp_context=multiprocessing.get_context("spawn"),
-            max_tasks_per_child=TASKS_PER_PARSER,
-        )
-        if procs > 0
-        else None
-    )
+    if procs > 0:
+        multiprocessing.get_context("forkserver").set_forkserver_preload(["mcp_watcher.extract"])
+    parsers = threading.BoundedSemaphore(procs) if procs > 0 else None
     cloning = 0
     disk = threading.Condition()
 
@@ -389,10 +431,15 @@ def run_pipeline(
     def extract(path: Path, url: str, commit: str, subfolder: str | None) -> Any:
         if parsers is None:
             return extract_repo(path, repo_url=url, commit=commit, subfolder=subfolder)
-        future = parsers.submit(
-            extract_repo, path, repo_url=url, commit=commit, subfolder=subfolder
-        )
-        return future.result()
+        with parsers:
+            return parse_in_child(
+                extract_repo,
+                path,
+                repo_url=url,
+                commit=commit,
+                subfolder=subfolder,
+                timeout=extract_timeout,
+            )
 
     def work(url: str) -> tuple[list[tuple[Job, dict, list[Tool]]], float] | None:
         started = time.monotonic()
@@ -417,6 +464,9 @@ def run_pipeline(
                 if j.subfolder not in by_folder:
                     try:
                         by_folder[j.subfolder] = extract(path, url, commit, j.subfolder)
+                    except ParseFailed as exc:  # the child already named the error type
+                        by_folder[j.subfolder] = str(exc)
+                        _log(f"extract failed for {url}: {by_folder[j.subfolder]}")
                     except Exception as exc:  # one odd repo must not sink the whole run
                         by_folder[j.subfolder] = f"{type(exc).__name__}: {exc}"
                         _log(f"extract failed for {url}: {by_folder[j.subfolder]}")
@@ -435,24 +485,20 @@ def run_pipeline(
 
     batches = []
     skipped = 0
-    try:
-        with ThreadPoolExecutor(max_workers=workers) as pool:
-            futures = {pool.submit(work, url): url for url in sorted(to_extract)}
-            for done, future in enumerate(as_completed(futures), 1):
-                outcome = future.result()
-                if outcome is None:
-                    skipped += 1
-                else:
-                    batch, seconds = outcome
-                    batches.append(batch)
-                    if seconds >= SLOW_REPO_SECONDS:
-                        _log(f"slow repo {futures[future]} took {seconds:.0f}s")
-                if done % PROGRESS_EVERY == 0 or done == len(futures):
-                    room = _room(sources.disk_free(cache))
-                    _log(f"extracted {done - skipped}/{len(futures)} repos, {room}")
-    finally:
-        if parsers is not None:
-            parsers.shutdown()
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = {pool.submit(work, url): url for url in sorted(to_extract)}
+        for done, future in enumerate(as_completed(futures), 1):
+            outcome = future.result()
+            if outcome is None:
+                skipped += 1
+            else:
+                batch, seconds = outcome
+                batches.append(batch)
+                if seconds >= SLOW_REPO_SECONDS:
+                    _log(f"slow repo {futures[future]} took {seconds:.0f}s")
+            if done % PROGRESS_EVERY == 0 or done == len(futures):
+                room = _room(sources.disk_free(cache))
+                _log(f"extracted {done - skipped}/{len(futures)} repos, {room}")
     if skipped:
         _log(f"time budget reached, {skipped} repos left pending for the next run")
     fresh: dict[str, tuple[dict, int | None]] = {}
