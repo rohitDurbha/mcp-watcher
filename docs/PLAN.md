@@ -110,6 +110,8 @@ The 48 repositories were the 40 benchmark repositories, the five attack reposito
 
 A run started by hand on December 2 with the new parser passed in 48 minutes of pipeline time. It checked 37,207 repositories and extracted all 3,311 changed ones in 30 minutes with no failed or killed parse. It scored 387,512 distinct tools behind 31.9 million server tools, and the main process peaked at 2.03 GB. Every progress line showed at least 8.3 GB of memory available, and the site rebuilt from the new snapshot with 17 new flags and 3 cleared ones.
 
+The scheduled run on December 3, 2026 passed in 44 minutes of pipeline time and counts as the first of five. The commit checks for 37,482 repositories took 631 seconds with none timed out. All 2,376 changed repositories were extracted with no killed parse, while four clones failed and wait for the next run. The main process peaked at 1.98 GB, and every progress line showed at least 9.6 GB of memory available and 78 GB of free disk. The snapshot reached the data branch with four new flags and four cleared ones, and the pages workflow rebuilt the site from it.
+
 ## Phase 5. Public site
 
 A static site on GitHub Pages offers search, a page per server with flagged evidence, trend charts and a methodology page with a dispute link.
