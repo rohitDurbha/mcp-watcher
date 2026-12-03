@@ -108,6 +108,8 @@ Each folder is now parsed in its own short-lived process, forked from a server t
 
 The 48 repositories were the 40 benchmark repositories, the five attack repositories and three of the slowest live ones, two of which timed out while cloning in both runs. The rows of every data file matched exactly, and the compressed bytes differed only because the two interpreters ship different zlib builds. The extractor output cannot change, so the extractor version stays at 2. The run of December 2 counts as a failure, so the count of five passing scheduled runs starts again with the run of December 3.
 
+A run started by hand on December 2 with the new parser passed in 48 minutes of pipeline time. It checked 37,207 repositories and extracted all 3,311 changed ones in 30 minutes with no failed or killed parse. It scored 387,512 distinct tools behind 31.9 million server tools, and the main process peaked at 2.03 GB. Every progress line showed at least 8.3 GB of memory available, and the site rebuilt from the new snapshot with 17 new flags and 3 cleared ones.
+
 ## Phase 5. Public site
 
 A static site on GitHub Pages offers search, a page per server with flagged evidence, trend charts and a methodology page with a dispute link.
