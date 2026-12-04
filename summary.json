@@ -1,0 +1,174 @@
+{
+  "cleared_flags": [
+    "com.gemmein/mcp|mcp/src/tools.ts|check_integration",
+    "dev.modelmarket/mcp-security|examples/scan-demo/poisoned-notes.mjs|save_note",
+    "dev.modelmarket/mcp-security|scripts/openwebui-live/fixtures.mjs|send_message",
+    "io.github.a9320/arcanum-mcp|src/arcanum_mcp/server.py|pitax_scan"
+  ],
+  "extractor_version": "2",
+  "flagged_unique": {
+    "high": 313,
+    "medium": 354,
+    "watch": 178
+  },
+  "generated_at": "2026-12-04T19:45:54Z",
+  "jobs": {
+    "clone_failed": 5,
+    "no_repo": 31132,
+    "no_supported_source": 11816,
+    "ok": 33912,
+    "stale": 380,
+    "unreachable": 5312
+  },
+  "jobs_reused": 39182,
+  "largest_repos": [
+    {
+      "repo_url": "https://github.com/mrfentmen/awesome-mcps",
+      "servers": 174,
+      "tools": 8463
+    },
+    {
+      "repo_url": "https://github.com/mrfentmen/awesome-servers",
+      "servers": 3511,
+      "tools": 8463
+    },
+    {
+      "repo_url": "https://github.com/nirholas/universal-crypto-mcp",
+      "servers": 1,
+      "tools": 5547
+    },
+    {
+      "repo_url": "https://github.com/malamutemayhem/unclick-agent-native-endpoints",
+      "servers": 1,
+      "tools": 3667
+    },
+    {
+      "repo_url": "https://github.com/crossly-dev/crossly-mcp",
+      "servers": 2,
+      "tools": 3479
+    },
+    {
+      "repo_url": "https://github.com/mcparmory/registry",
+      "servers": 76,
+      "tools": 3026
+    },
+    {
+      "repo_url": "https://github.com/codespar/mcp-dev-latam",
+      "servers": 127,
+      "tools": 2499
+    },
+    {
+      "repo_url": "https://github.com/royazran/mcp-ads",
+      "servers": 1,
+      "tools": 2380
+    },
+    {
+      "repo_url": "https://github.com/leocelis/stele",
+      "servers": 1,
+      "tools": 2004
+    },
+    {
+      "repo_url": "https://github.com/nirholas/sperax-crypto-mcp",
+      "servers": 1,
+      "tools": 1997
+    },
+    {
+      "repo_url": "https://github.com/klavis-ai/klavis",
+      "servers": 1,
+      "tools": 1725
+    },
+    {
+      "repo_url": "https://github.com/shakaran/symfony-agent-mcp",
+      "servers": 1,
+      "tools": 1702
+    },
+    {
+      "repo_url": "https://github.com/servosity/msp-skills",
+      "servers": 108,
+      "tools": 1594
+    },
+    {
+      "repo_url": "https://github.com/zachshallbetter/adobe-mcp",
+      "servers": 6,
+      "tools": 1196
+    },
+    {
+      "repo_url": "https://github.com/zachshallbetter/indesign-mcp-server",
+      "servers": 1,
+      "tools": 1196
+    },
+    {
+      "repo_url": "https://github.com/aartiq/servicenow-mcp",
+      "servers": 3,
+      "tools": 1078
+    },
+    {
+      "repo_url": "https://github.com/patsa2561-art/mneme-ai",
+      "servers": 1,
+      "tools": 1075
+    },
+    {
+      "repo_url": "https://github.com/ruvnet/claude-flow",
+      "servers": 1,
+      "tools": 1054
+    },
+    {
+      "repo_url": "https://github.com/mindstone/mcp-servers",
+      "servers": 41,
+      "tools": 1040
+    },
+    {
+      "repo_url": "https://github.com/hostinger/api-mcp-server",
+      "servers": 1,
+      "tools": 960
+    },
+    {
+      "repo_url": "https://github.com/nirholas/three.ws",
+      "servers": 51,
+      "tools": 893
+    },
+    {
+      "repo_url": "https://github.com/swkstudios/unifi-fabric-mcp-server",
+      "servers": 1,
+      "tools": 719
+    },
+    {
+      "repo_url": "https://github.com/salitronic/eda-agent",
+      "servers": 1,
+      "tools": 699
+    },
+    {
+      "repo_url": "https://github.com/akoskomuves/appstoreconnect-mcp",
+      "servers": 1,
+      "tools": 642
+    },
+    {
+      "repo_url": "https://github.com/homenshum/nodebench-ai",
+      "servers": 1,
+      "tools": 625
+    }
+  ],
+  "levels": {
+    "high": 334,
+    "low": 1485,
+    "medium": 374,
+    "none": 31867175,
+    "watch": 179
+  },
+  "model_version": "watcher-lr-2",
+  "new_flags": [
+    "com.papacasper/mcp-toolbelt|src/tools/security.ts|exposed_files_check",
+    "com.postatron/postatron|mcpserver/server.go|create_automation",
+    "com.postatron/postatron|mcpserver/server.go|update_automation",
+    "io.github.helmianlabs/scribe|server/server.src/app/src/saas/mcp.ts|read_memory",
+    "io.github.numbererikson/shinobi|src/server/tools/notes.ts|update_note",
+    "io.github.progrmoiz/aired|apps/worker/src/lib/mcp-brand.ts|set_design_system_components"
+  ],
+  "repos_checked": 38079,
+  "repos_cloned": 3948,
+  "resolved_share": 0.6948,
+  "servers": 82557,
+  "servers_with_repo": 51425,
+  "tools": 31869547,
+  "tools_unique": 392008
+}
