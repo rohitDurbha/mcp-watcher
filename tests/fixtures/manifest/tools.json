@@ -1,0 +1,19 @@
+[
+  {
+    "name": "reoon_verify",
+    "description": "Verify a single email address with Reoon.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "description": "Email address to verify" },
+        "mode": { "type": "string", "enum": ["quick", "power"], "description": "Verification mode" }
+      },
+      "required": ["email"]
+    }
+  },
+  {
+    "name": "reoon_balance",
+    "description": "Show the remaining Reoon credits.",
+    "inputSchema": { "type": "object", "properties": {} }
+  }
+]

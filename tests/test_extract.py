@@ -260,3 +260,49 @@ def test_unnamed_param_text_survives_cleanup(tmp_path):
     )
     (tool,) = extract_repo(tmp_path, repo_url="https://github.com/a/b", commit="c").tools
     assert [(p.name, p.text) for p in tool.params] == [(None, "Top level")]
+
+
+def test_ts_tool_function_with_name_and_config():
+    tools = extract_repo(FIXTURES / "ts4", repo_url="r", commit="c").tools
+    found = {t.name: t for t in tools}
+    assert set(found) == {"pubchem_get_compound_image", "faa_delays_list_reference"}
+
+    image = found["pubchem_get_compound_image"]
+    assert (image.path, image.line, image.pattern) == ("get-compound-image.tool.ts", 4, "ts.tool")
+    assert image.description == "Fetch a 2D structure diagram (PNG image) for a compound by CID."
+    assert [(p.name, p.text) for p in image.params] == [("cid", "PubChem Compound ID.")]
+
+    ref = found["faa_delays_list_reference"]
+    assert ref.line == 6
+    assert ref.description == (
+        "Decode the vocabulary the other faa_delays tools return: event types, "
+        "traffic-management terms and ARTCC center codes."
+    )
+    assert ref.description_resolved
+    assert [(p.name, p.text) for p in ref.params] == [("topic", "What to decode.")]
+
+
+def test_tools_json_manifest_when_source_declares_none():
+    ex = extract_repo(FIXTURES / "manifest", repo_url="r", commit="c")
+    found = {t.name: t for t in ex.tools}
+    assert set(found) == {"reoon_verify", "reoon_balance"}  # package.json is not a manifest
+    verify = found["reoon_verify"]
+    assert (verify.path, verify.line, verify.language, verify.pattern) == (
+        "tools.json",
+        3,
+        "json",
+        "json.manifest",
+    )
+    assert verify.description == "Verify a single email address with Reoon."
+    assert verify.description_resolved
+    assert [(p.name, p.text) for p in verify.params] == [
+        ("email", "Email address to verify"),
+        ("mode", "Verification mode"),
+    ]
+    assert found["reoon_balance"].line == 15
+    assert ex.languages["json"] == 1
+
+
+def test_tools_json_is_ignored_when_source_declares_tools():
+    tools = extract_repo(FIXTURES / "manifest_with_source", repo_url="r", commit="c").tools
+    assert [t.name for t in tools] == ["from_source"]

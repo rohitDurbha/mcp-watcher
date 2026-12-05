@@ -1,0 +1,1 @@
+{ "total": 1, "tools": [ { "name": "generated_copy", "description": "A generated copy of the tools below.", "inputSchema": { "type": "object" } } ] }

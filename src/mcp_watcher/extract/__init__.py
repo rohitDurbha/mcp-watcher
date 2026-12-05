@@ -15,8 +15,9 @@ from pathlib import Path
 from typing import Any
 
 from ..models import Tool
-from . import golang, python, typescript
+from . import golang, manifest, python, typescript
 from .common import Scope, register
+from .found import Found
 
 SKIP_DIRS = {
     ".git", "node_modules", "dist", "build", "out", "vendor", "target", "coverage",
@@ -113,25 +114,39 @@ def extract_repo(
         result.languages[lang.LANGUAGE] += 1
         del tree
 
+    def make(f: Found, rel: str, language: str) -> Tool:
+        return Tool(
+            repo_url=repo_url,
+            commit=commit,
+            path=rel,
+            line=f.line,
+            language=language,
+            pattern=f.pattern,
+            name=_valid(f.name),
+            description=_valid(f.description),
+            description_resolved=f.description_resolved,
+            params=[replace(p, name=_valid(p.name), text=_valid(p.text)) for p in f.params],
+            server_name=server_name,
+        )
+
     tools = result.tools
     for path, lang, source, scope in units:
         rel = path.relative_to(repo_root).as_posix()
         tree = _parse(lang, path, source)
-        for f in lang.extract(tree, scope):
-            tools.append(
-                Tool(
-                    repo_url=repo_url,
-                    commit=commit,
-                    path=rel,
-                    line=f.line,
-                    language=lang.LANGUAGE,
-                    pattern=f.pattern,
-                    name=_valid(f.name),
-                    description=_valid(f.description),
-                    description_resolved=f.description_resolved,
-                    params=[replace(p, name=_valid(p.name), text=_valid(p.text)) for p in f.params],
-                    server_name=server_name,
-                )
-            )
+        tools.extend(make(f, rel, lang.LANGUAGE) for f in lang.extract(tree, scope))
+    if not tools:
+        # A tools.json manifest only counts when the code declares nothing, because servers
+        # that declare tools in code often ship a generated copy of the same list.
+        for path in manifest.iter_manifests(scan_root, SKIP_DIRS, MAX_FILE_BYTES):
+            try:
+                found = manifest.extract(path.read_bytes())
+            except OSError:
+                continue
+            if not found:
+                continue
+            result.files_scanned += 1
+            result.languages[manifest.LANGUAGE] += 1
+            rel = path.relative_to(repo_root).as_posix()
+            tools.extend(make(f, rel, manifest.LANGUAGE) for f in found)
     tools.sort(key=Tool.sort_key)
     return result

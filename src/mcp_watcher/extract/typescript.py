@@ -265,8 +265,31 @@ def _shadowed(node: Any, name: str) -> bool:
     return False
 
 
+def _from_tool_function(node: Any, args: list[Any], scope: Scope) -> Found | None:
+    """``tool('name', { description, input })`` from the mcp-ts-core framework."""
+    if len(args) != 2 or not _is_string_like(args[0], scope):
+        return None
+    config = _unwrap(args[1])
+    if config.type != "object":
+        return None
+    desc_node = _pair(config, "description", scope)
+    if desc_node is None:
+        return None
+    keys = ("input", *_SCHEMA_KEYS)
+    schema = next((v for k in keys if (v := _pair(config, k, scope)) is not None), None)
+    name, name_ok = resolve(args[0], scope)
+    if not name_ok:
+        return None  # LangChain's tool(fn, { description }) wraps a function, not a name
+    params = _params(schema, scope) if schema is not None else []
+    return Found(node.start_point[0] + 1, "ts.tool", name, *resolve(desc_node, scope), params)
+
+
 def _from_call(node: Any, scope: Scope) -> Found | None:
     func = node.child_by_field_name("function")
+    if func is not None and func.type == "identifier" and text(func) == "tool":
+        args_node = node.child_by_field_name("arguments")
+        args = [a for a in args_node.named_children if a.type != "comment"] if args_node else []
+        return _from_tool_function(node, args, scope)
     if func is None or func.type != "member_expression":
         return None
     method = text(func.child_by_field_name("property"))
