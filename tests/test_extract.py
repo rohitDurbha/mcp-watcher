@@ -180,6 +180,24 @@ def test_ts_tool_maps_lists_and_classes():
     assert tools["db-stats"].pattern == "ts.class"
 
 
+def test_ts_register_tool_with_config_constant():
+    tools = extract_repo(FIXTURES / "ts3", repo_url="r", commit="c").tools
+    found = {t.name: t for t in tools}
+    assert set(found) == {"echo", "list-servers"}  # the wrapper parameters declare nothing
+
+    echo = found["echo"]
+    assert (echo.path, echo.line, echo.pattern) == ("echo.ts", 17, "ts.registerTool")
+    assert echo.description == "Echoes back the input string"
+    assert echo.description_resolved
+    assert [(p.name, p.text) for p in echo.params] == [("message", "Message to echo")]
+
+    listing = found["list-servers"]
+    assert (listing.path, listing.line) == ("list-servers.ts", 12)
+    assert listing.description == "Lists the servers connected to the gateway."
+    assert listing.description_resolved
+    assert listing.params == []  # an output schema describes results, not inputs
+
+
 def test_go_must_tool():
     [t] = extract_repo(FIXTURES / "go2", repo_url="r", commit="c").tools
     assert (t.name, t.description, t.pattern) == (

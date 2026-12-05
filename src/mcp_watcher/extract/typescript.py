@@ -244,6 +244,27 @@ def _in_tools_array(obj: Any) -> bool:
     return key is not None and text(key).strip("\"'`") == "tools"
 
 
+def _shadowed(node: Any, name: str) -> bool:
+    """True when an enclosing function binds ``name`` as a parameter or local variable."""
+    parent = node.parent
+    while parent is not None:
+        if parent.type in (*_FUNCTIONS, "function_declaration", "method_definition"):
+            for sub in walk(parent):
+                if sub.type in ("variable_declarator", "required_parameter", "optional_parameter"):
+                    bound = sub.child_by_field_name("name") or sub.child_by_field_name("pattern")
+                    if bound is not None and text(bound) == name:
+                        return True
+            params = parent.child_by_field_name("parameters") or parent.child_by_field_name(
+                "parameter"
+            )
+            if params is not None and any(
+                s.type == "identifier" and text(s) == name for s in walk(params)
+            ):
+                return True
+        parent = parent.parent
+    return False
+
+
 def _from_call(node: Any, scope: Scope) -> Found | None:
     func = node.child_by_field_name("function")
     if func is None or func.type != "member_expression":
@@ -259,6 +280,12 @@ def _from_call(node: Any, scope: Scope) -> Found | None:
     line = node.start_point[0] + 1
     if method == "registerTool":
         config = _unwrap(args[1])
+        if config.type == "identifier" and not _shadowed(node, text(config)):
+            # registerTool(name, config, ...) with module constants, as in the reference
+            # everything server. Wrappers that pass their own parameters stay unmatched.
+            config, scope = _lookup_object(config, scope, 0)
+            if config is None or _pair(config, "description", scope) is None:
+                return None
         if config.type != "object":
             return None
         desc_node = _pair(config, "description", scope)

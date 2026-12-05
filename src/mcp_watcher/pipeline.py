@@ -30,7 +30,7 @@ from .redact import redact
 from .scoring import score_tools, tool_from_row
 
 # Bump whenever a change to extraction could change its output, so cached repos rescan.
-EXTRACTOR_VERSION = "2"
+EXTRACTOR_VERSION = "3"
 FLAGGED = ("medium", "high")
 PUBLISHED = ("watch", *FLAGGED)  # the watch tier is shown for review but never counted
 PROGRESS_EVERY = 100
