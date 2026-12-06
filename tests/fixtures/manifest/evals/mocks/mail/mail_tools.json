@@ -1,0 +1,1 @@
+[{ "name": "mock_send", "description": "A mock of another service used by evals.", "inputSchema": {} }]

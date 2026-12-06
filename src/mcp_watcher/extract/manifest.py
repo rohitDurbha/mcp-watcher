@@ -20,15 +20,23 @@ LANGUAGE = "json"
 MAX_MANIFESTS = 20
 
 
+# Eval mocks and examples often hold tool lists of other services, so they are not read.
+SKIP_DIRS = {"mocks", "evals", "fixtures", "examples", "samples"}
+
+
 def is_manifest(name: str) -> bool:
-    """``tools.json`` and names that end in it, such as ``mcp-tools.json``."""
-    return name == "tools.json" or name.endswith(("-tools.json", "_tools.json"))
+    """``tools.json`` and names such as ``mcp-tools.json``, but not a bare ``_tools.json``."""
+    stem = name.removesuffix("tools.json")
+    if stem == name:
+        return False
+    return stem == "" or (len(stem) > 1 and stem[-1] in "-_" and stem[0].isalnum())
 
 
 def iter_manifests(root: Path, skip_dirs: set[str], max_bytes: int) -> Iterator[Path]:
     count = 0
+    skip = skip_dirs | SKIP_DIRS
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = sorted(d for d in dirnames if d not in skip_dirs and not d.startswith("."))
+        dirnames[:] = sorted(d for d in dirnames if d not in skip and not d.startswith("."))
         for filename in sorted(filenames):
             path = Path(dirpath) / filename
             if not is_manifest(filename) or path.is_symlink():

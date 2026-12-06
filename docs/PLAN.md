@@ -123,6 +123,8 @@ A check of the server lookup against the December 5 data found zero tools for th
 
 The extractor moved to version 3, so the next run extracts every repository again and the time budget leaves any remainder pending with its previous tools.
 
+A run started by hand on December 5 with extractor version 3 passed in 137 minutes of pipeline time. It extracted all 33,883 repositories again in 117 minutes with no killed parse and eight failed clones, so the time budget was never reached. It scored 409,534 distinct tools behind 32.9 million server tools, up from 394,380 distinct tools earlier that day. Registry entries with source files but no tools fell from 9,203 to 6,778. Now 2,139 of the 2,144 pipeworx-io entries and all 177 cyanheads entries have tools, and the everything server shows its 26 tools. The main process peaked at 2.78 GB, and every progress line showed at least 8.6 GB of memory available and 76 GB of free disk. The run added 21 flags, and 20 of them came from the new patterns, with 18 from manifests and two from cyanheads tools. Two of those manifests were eval mocks of other services, stored as `_tools.json` inside an `evals/mocks` folder. Manifests inside folders named mocks, evals, fixtures, examples or samples are now skipped, and so are files named only `_tools.json`. That change moved the extractor to version 4, which means one more full extraction.
+
 ## Phase 5. Public site
 
 A static site on GitHub Pages offers search, a page per server with flagged evidence, trend charts and a methodology page with a dispute link.
