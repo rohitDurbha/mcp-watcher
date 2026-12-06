@@ -127,6 +127,20 @@ A run started by hand on December 5 with extractor version 3 passed in 137 minut
 
 The run with extractor version 4 was also started by hand on December 6 and passed in 151 minutes of pipeline time. It extracted all 33,988 repositories in 129 minutes with no killed parse and five failed clones, again without reaching the time budget. The main process peaked at 2.81 GB, and every progress line showed at least 8.2 GB of memory available and 77 GB of free disk. The two eval mock flags cleared, one unrelated new flag appeared, and nothing else changed. Two full extractions in a row finishing in about two and a half hours show that a full rescan now fits well inside the five hour job limit. Both hand runs left their cache for the next scheduled run, so the count of passing scheduled runs continues from three.
 
+The scheduled run on December 6, 2026 passed in 61 minutes of pipeline time and counts as the fourth of five. GitHub started it about eight hours after its cron time, as it has every day since December 3. The commit checks for 38,860 repositories took 656 seconds with none timed out. All 2,804 changed repositories were extracted in 41 minutes with no killed parse, while eight clones failed and wait for the next run. The run scored 404,820 distinct tools behind 32.9 million server tools, and writing and scoring together took nine minutes. The main process peaked at 2.07 GB, and every progress line showed at least 8.5 GB of memory available and 79 GB of free disk. The snapshot reached the data branch with eight new flags and none cleared, and the pages workflow deployed the site from it.
+
+Scoring took almost eight of those nine minutes, because every run scored all 404,820 distinct tools again. Only about one repository in fourteen changed that day, so nearly all of that work repeated the run before. Each run now keeps the previous record of any distinct tool whose text and commit match a row in the cache, and it scores only the rest. A fingerprint in the cache header covers the scoring code, the model, the libraries that run it and the Python version. A change to any of these makes the next run score every tool again, and an unreadable cache does the same. The first scheduled run after this change finds no fingerprint in its cache, so the saving starts with the run after it.
+
+| Local check on 45 benchmark and attack repositories, 2,796 distinct tools | Time |
+|---|---|
+| Scoring every tool again, as before | 1.00 ms per tool |
+| Reading the kept scores from the previous cache | 0.034 ms per tool |
+| Matching each tool to its kept score | 0.015 ms per tool |
+| Replay of the whole run, scoring every tool | 3.4 s |
+| Replay of the whole run, keeping the scores | 0.5 s |
+
+The replay with kept scores wrote the same bytes as the replay that scored every tool, in all four cache and public files. Its summary, state, history and flagged files also matched a replay with the code from before the change. The live run scored at about 1.2 ms per tool, so reading and matching kept scores should cost about 20 seconds at the live size. Tools in changed repositories still cost the full price, because their commit is part of the record. The kept records add about 240 MB of memory at the live size, which is small beside the 8 GB that stayed free on every progress line. The next scheduled runs will show the real scoring time and peak memory in their logs.
+
 ## Phase 5. Public site
 
 A static site on GitHub Pages offers search, a page per server with flagged evidence, trend charts and a methodology page with a dispute link.

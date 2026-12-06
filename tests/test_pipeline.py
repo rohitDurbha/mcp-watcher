@@ -222,7 +222,7 @@ def test_folder_shared_by_many_servers_is_scored_once_but_published_per_server(
     tools = rows(tmp_path / "day2" / "tools.jsonl.gz")
     per_server = len(tools) // len(names)
     assert per_server > 0 and sorted({t["server_name"] for t in tools}) == names
-    assert scored == [per_server, per_server]
+    assert scored[0] == per_server and scored[1:] in ([], [0])  # the second run reuses scores
     assert first["tools"] == second["tools"] == per_server * len(names)
     assert rows(tmp_path / "day2" / "findings.jsonl.gz") == rows(
         tmp_path / "day1" / "findings.jsonl.gz"
@@ -583,3 +583,89 @@ def test_low_disk_makes_clones_wait_for_each_other(tmp_path):
 def test_clones_run_side_by_side_when_disk_is_plentiful(tmp_path):
     most, _ = _most_clones_at_once(tmp_path, free=2**50)
     assert most > 1
+
+
+class _ScoreCounter:
+    """Wraps the scorer to record how many tools each run had to score."""
+
+    def __init__(self, monkeypatch):
+        import mcp_watcher.pipeline as pipeline
+
+        self.calls: list[int] = []
+        real = pipeline.score_tools
+
+        def counting(tools, model=None):
+            self.calls.append(len(tools))
+            return real(tools, model)
+
+        monkeypatch.setattr(pipeline, "score_tools", counting)
+
+
+def _scored_run(tmp_path, forge, name, previous=None, model=None):
+    def clone(url, cache):
+        path, commit = forge.clone(url, cache)
+        return (FIXTURES / "python3" if url == B else path), commit
+
+    servers = [*SERVERS, *_many_servers_on_one_repo(3)]
+    sources = Sources(remote_head=forge.remote_head, clone=clone)
+    return run_pipeline(
+        servers, previous=previous, out=tmp_path / name, cache=tmp_path / "cache",
+        now="2026-11-02T00:00:00Z", sources=sources, model=model,
+    )  # fmt: skip
+
+
+PUBLIC_AND_CACHE = ("tools.jsonl.gz", "findings.jsonl.gz", "flagged.jsonl.gz", "state.json")
+
+
+def test_unchanged_tools_keep_their_scores_and_every_file_stays_identical(tmp_path, monkeypatch):
+    # Scoring every distinct tool took eight minutes a day while almost none of them changed.
+    from mcp_watcher.model import WatcherModel
+
+    path = Path(__file__).parents[1] / "models" / "watcher-lr-2.pkl"
+    counter = _ScoreCounter(monkeypatch)
+    forge = FakeForge({A: "a" * 40, B: "b" * 40})
+    # Each daily run loads the model afresh, which is what the fingerprint is taken from.
+    first = _scored_run(tmp_path, forge, "day1", model=WatcherModel.load(path))
+    second = _scored_run(
+        tmp_path, forge, "day2", previous=tmp_path / "day1", model=WatcherModel.load(path)
+    )
+    assert counter.calls[0] == first["tools_unique"] > 0
+    assert counter.calls[1:] in ([], [0])
+    assert first["levels"] == second["levels"] and first["levels"]["high"] > 0
+    for name in PUBLIC_AND_CACHE:
+        assert (tmp_path / "day2" / name).read_bytes() == (tmp_path / "day1" / name).read_bytes()
+
+
+def test_only_tools_from_a_changed_repo_are_scored_again(tmp_path, monkeypatch):
+    counter = _ScoreCounter(monkeypatch)
+    forge = FakeForge({A: "a" * 40, B: "b" * 40})
+    _scored_run(tmp_path, forge, "day1")
+    forge.heads[B] = "c" * 40
+    _scored_run(tmp_path, forge, "day2", previous=tmp_path / "day1")
+    findings = rows(tmp_path / "day2" / "findings.jsonl.gz")
+    changed = {(r["path"], r["line"], r["name"]) for r in findings if r["repo_url"] == B}
+    assert counter.calls[1] == len(changed) > 0
+    assert all(r["commit"] == "c" * 40 for r in findings if r["repo_url"] == B)
+
+
+def test_a_change_to_the_scorer_scores_everything_again(tmp_path, monkeypatch):
+    import mcp_watcher.pipeline as pipeline
+
+    counter = _ScoreCounter(monkeypatch)
+    forge = FakeForge({A: "a" * 40, B: "b" * 40})
+    first = _scored_run(tmp_path, forge, "day1")
+    monkeypatch.setattr(pipeline, "scoring_fingerprint", lambda model: "a different scorer")
+    _scored_run(tmp_path, forge, "day2", previous=tmp_path / "day1")
+    assert counter.calls == [first["tools_unique"], first["tools_unique"]]
+
+
+def test_scoring_fingerprint_follows_the_model_and_is_stable():
+    from mcp_watcher.model import WatcherModel
+    from mcp_watcher.pipeline import scoring_fingerprint
+
+    path = Path(__file__).parents[1] / "models" / "watcher-lr-2.pkl"
+    one, two = WatcherModel.load(path), WatcherModel.load(path)
+    assert scoring_fingerprint(one) == scoring_fingerprint(two)
+    assert scoring_fingerprint(one) != scoring_fingerprint(None)
+    two.threshold += 0.01
+    assert scoring_fingerprint(one) != scoring_fingerprint(two)

@@ -9,8 +9,10 @@ from __future__ import annotations
 
 import gzip
 import hashlib
+import importlib.metadata
 import json
 import multiprocessing
+import pickle
 import shutil
 import sys
 import threading
@@ -189,6 +191,80 @@ def _flagged(tools: Iterable[Tool], findings: Iterable[dict]) -> Iterable[dict]:
 CACHE_FORMAT = 2
 
 
+# Modules whose code decides a tool's record. A change to any of them scores every tool again.
+SCORING_MODULES = ("models.py", "signals.py", "scoring.py", "model.py")
+SCORING_LIBRARIES = ("numpy", "scipy", "scikit-learn")
+
+
+def scoring_fingerprint(model: Any) -> str:
+    """A hash of everything that decides a tool's record apart from the tool itself.
+
+    It covers the scoring code, the Python version behind the regular expressions, the model
+    and the libraries that run it. Any change scores every tool again, which is always safe.
+    """
+    digest = hashlib.sha256()
+    here = Path(__file__).parent
+    for name in SCORING_MODULES:
+        digest.update((here / name).read_bytes())
+    digest.update(f"python {sys.version_info.major}.{sys.version_info.minor}".encode())
+    if model is not None:
+        digest.update(pickle.dumps(model, protocol=5))
+        for lib in SCORING_LIBRARIES:
+            try:
+                digest.update(f"{lib} {importlib.metadata.version(lib)}".encode())
+            except importlib.metadata.PackageNotFoundError:
+                digest.update(f"{lib} missing".encode())
+    return digest.hexdigest()
+
+
+def _score_key(tool: Tool) -> bytes:
+    """The same tool text the cache writer keys its rows on, hashed to keep memory small."""
+    text = json.dumps(tool.to_dict() | {"server_name": None}, sort_keys=True)
+    return hashlib.sha256(text.encode("utf-8")).digest()
+
+
+def _previous_scores(prev_dir: Path, fingerprint: str) -> dict[bytes, str]:
+    """Records from the previous run by tool, when that run scored with the same code and model.
+
+    The two cache files list the same distinct tools in the same order, so line by line they
+    pair each tool with its record. Anything unexpected means no reuse, never a wrong score.
+    """
+    tools_path, findings_path = prev_dir / "tools.jsonl.gz", prev_dir / "findings.jsonl.gz"
+    if not (tools_path.exists() and findings_path.exists()):
+        return {}
+    header = _cache_header(findings_path)
+    if header is None or header.get("scoring") != fingerprint:
+        return {}
+    _, tool_rows = _compact_rows(tools_path)
+    _, record_rows = _compact_rows(findings_path)
+    found: dict[bytes, str] = {}
+    for tool_row, record in zip(tool_rows, record_rows, strict=True):
+        tool = tool_from_row({k: v for k, v in tool_row.items() if k != "groups"})
+        if (record["repo_url"], record["path"], record["line"], record["name"]) != (
+            tool.repo_url, tool.path, tool.line, tool.name
+        ):  # fmt: skip
+            return {}
+        del record["groups"]
+        found[_score_key(tool)] = json.dumps(record, ensure_ascii=False)
+    return found
+
+
+def _score_with_reuse(tools: list[Tool], model: Any, previous: dict[bytes, str]) -> list[dict]:
+    """Score only tools the previous run did not score, and reuse the rest."""
+    keys = [_score_key(t) for t in tools]
+    missing = [i for i, key in enumerate(keys) if key not in previous]
+    _log(f"kept {len(tools) - len(missing)} scores from the previous run, scoring {len(missing)}")
+    fresh = iter(score_tools([tools[i] for i in missing], model))
+    missing_at = set(missing)
+    results = []
+    for i, (tool, key) in enumerate(zip(tools, keys, strict=True)):
+        if i in missing_at:
+            results.append(next(fresh))
+        else:
+            results.append(json.loads(previous[key]) | {"server_name": tool.server_name})
+    return results
+
+
 def _cache_header(path: Path) -> dict | None:
     """The header of a compact cache file, or None for the old per-server layout."""
     with gzip.open(path, "rt", encoding="utf-8") as fh:
@@ -288,6 +364,7 @@ def _write_cache(
     used: list[int],
     groups: list[list[Tool]],
     records: dict[int, list[dict]],
+    fingerprint: str | None = None,
 ) -> None:
     """Write the tools and findings for the next run, one row per distinct tool.
 
@@ -318,7 +395,7 @@ def _write_cache(
         for tool in key:  # a tool listed twice on one list is kept twice
             member[tool].append(g)
     order = sorted(rows, key=lambda text: (Tool.sort_key(tool_from_row(json.loads(text))), text))
-    header = {"format": CACHE_FORMAT, "groups": names}
+    header = {"format": CACHE_FORMAT, "groups": names, "scoring": fingerprint}
 
     def body(index: int) -> Iterable[dict]:
         yield header
@@ -353,6 +430,9 @@ def run_pipeline(
     ``pending`` so the run still finishes and the next one picks them up.
     """
     sources = sources or Sources()
+    # Taken before scoring, because the word vectorizer stores a process-specific id once it
+    # runs. Every daily run loads the model afresh, so the fingerprint is stable between runs.
+    fingerprint = scoring_fingerprint(model)
     deadline = None if budget_seconds is None else time.monotonic() + budget_seconds
     prev_dir = previous if previous is not None and Path(previous).is_dir() else None
     prev_state = _read_json(prev_dir / "state.json") if prev_dir else {}
@@ -547,8 +627,14 @@ def run_pipeline(
         groups[gid].sort(key=Tool.sort_key)
     unique_tools = [t for gid in used for t in groups[gid]]
     total = sum(len(groups[gid]) for _, gid in entries)
+    try:
+        previous_scores = _previous_scores(prev_dir, fingerprint) if prev_dir else {}
+    except (OSError, ValueError, KeyError, TypeError) as exc:  # a damaged cache only costs time
+        _log(f"previous scores unreadable, scoring every tool: {exc}")
+        previous_scores = {}
     _log(f"scoring {len(unique_tools)} distinct tools behind {total} server tools")
-    scored = score_tools(unique_tools, model)
+    scored = _score_with_reuse(unique_tools, model, previous_scores)
+    del previous_scores
     records: dict[int, list[dict]] = {}
     begin = 0
     for gid in used:
@@ -573,7 +659,7 @@ def run_pipeline(
     write_gz_jsonl(
         out / "servers.jsonl.gz", (s.to_dict() for s in sorted(servers, key=lambda s: s.name))
     )
-    _write_cache(out, entries, used, groups, records)
+    _write_cache(out, entries, used, groups, records, fingerprint)
     write_gz_jsonl(out / "flagged.jsonl.gz", flagged_out())
     write_json(out / "state.json", {"extractor_version": EXTRACTOR_VERSION, "jobs": state_jobs})
 
