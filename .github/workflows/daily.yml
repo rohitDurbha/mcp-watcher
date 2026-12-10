@@ -32,7 +32,7 @@ jobs:
           cache: pip
 
       - name: Install
-        run: pip install -e ".[ml]"
+        run: pip install -e ".[ml]" -c constraints.txt
 
       # The full output, with every tool, is too big for a git branch, so it lives in the
       # Actions cache for the next run. The data branch only carries the public files.

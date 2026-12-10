@@ -30,7 +30,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install
-        run: pip install -e .
+        run: pip install -e . -c constraints.txt
 
       - name: Fetch the public data
         run: |

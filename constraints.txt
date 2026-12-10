@@ -1,0 +1,25 @@
+# Exact library versions for the daily scan, the site build and CI.
+#
+# scikit-learn must match the version that pickled models/watcher-lr-2.pkl, and a new
+# numpy, scipy or scikit-learn makes the next daily run score every tool again.
+# The tree-sitter packages decide what extraction finds, so a change to any of them
+# also needs a bump of EXTRACTOR_VERSION in src/mcp_watcher/pipeline.py.
+# These are the versions the scheduled run of December 8, 2026 installed.
+anyio==4.16.0
+certifi==2026.11.20
+cloudpickle==3.1.3
+h11==0.16.0
+httpcore==1.0.9
+httpx==0.29.0
+idna==3.21
+joblib==1.6.0
+narwhals==2.31.0
+numpy==2.5.5
+scikit-learn==1.9.1
+scipy==1.18.1
+threadpoolctl==3.8.0
+tree-sitter==0.27.0
+tree-sitter-go==0.25.0
+tree-sitter-javascript==0.25.0
+tree-sitter-typescript==0.23.2
+typing_extensions==4.16.0

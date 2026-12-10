@@ -152,8 +152,11 @@ The scheduled run on December 8, 2026 started about eleven hours after its cron 
 | December 6, every tool scored | 61 min | 2,804 | 404,820 | 9 min | 2.07 GB |
 | December 7, scores kept | 35 min | 470 | 16,896 | 84 s | 2.44 GB |
 | December 8, scores kept | 68 min | 3,747 | 87,493 | 2 min 49 s | 2.51 GB |
+| December 9, new scikit-learn | 74 min | 3,833 | 415,153 | 9 min 30 s | 2.15 GB |
 
 Six scheduled runs in a row have now passed, from December 3 through December 8. The reliability goal of five passing scheduled runs is therefore met. Each of these runs started hours after its cron time, up to thirteen hours late on December 7, because GitHub delays scheduled jobs when its queues are busy. A late start only shifts the published data by those hours, and every run still finished far inside the five hour job limit.
+
+The scheduled run on December 9, 2026 also passed, which makes seven in a row. It checked 40,221 repositories in 646 seconds with none timed out and extracted all 3,833 changed ones in 53 minutes, while six clones failed. It kept none of the previous scores and scored all 415,153 distinct tools again, so scoring and writing took nine and a half minutes. The cause was a new scikit-learn release, because the install step took version 1.10.0 while the model was saved with 1.9.1. The scoring fingerprint saw the new version and did the safe thing, but scikit-learn warned on load that such a model may give invalid results. A local check scored all 2,858 benchmark and attack tools under both versions, and the two outputs matched byte for byte. The December 9 data is therefore sound, but the same kind of release could change scores without a warning. A tree-sitter release is worse, because it can change what extraction finds while cached repositories keep their older tools. The daily, site and test workflows now install with `constraints.txt`, which pins every runtime library to the versions of the December 8 run. Tests check that every runtime dependency is pinned and that the scikit-learn pin matches the version stored inside the deployed model. The next scheduled run installs scikit-learn 1.9.1 again, so it scores every tool once more and later runs keep their scores.
 
 ## Phase 5. Public site
 
