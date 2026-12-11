@@ -53,6 +53,36 @@ def test_check_server_matches_repository_urls_in_any_common_form(data, query):
     assert [r["name"] for r in out["results"]] == ["io.github.beta/notes"]
 
 
+@pytest.mark.parametrize("query", ["beta/notes", "Beta/Notes.git"])
+def test_check_server_accepts_owner_and_repository_shorthand(data, query):
+    out = check_server(data, query)
+    assert [r["name"] for r in out["results"]] == ["io.github.beta/notes"]
+
+
+@pytest.mark.parametrize(
+    ("query", "names"),
+    [
+        ("https://github.com/delta/servers/tree/main/src/maps", ["io.github.delta/server-maps"]),
+        (
+            "https://github.com/delta/servers/blob/main/src/mail/index.ts#L12",
+            ["io.github.delta/server-mail"],
+        ),
+        (
+            "https://github.com/delta/servers/tree/main",
+            ["io.github.delta/server-maps", "io.github.delta/server-mail"],
+        ),
+        (
+            "https://github.com/delta/servers/tree/main/docs",
+            ["io.github.delta/server-maps", "io.github.delta/server-mail"],
+        ),
+        ("https://github.com/beta/notes?tab=readme-ov-file", ["io.github.beta/notes"]),
+    ],
+)
+def test_check_server_matches_links_to_a_folder_or_file_in_a_repository(data, query, names):
+    out = check_server(data, query)
+    assert [r["name"] for r in out["results"]] == names
+
+
 def test_check_server_lists_every_entry_on_a_shared_repository(data):
     out = check_server(data, "https://github.com/acme/weather")
     assert [r["name"] for r in out["results"]] == [

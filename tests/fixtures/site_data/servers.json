@@ -56,6 +56,28 @@
    "none"
   ],
   [
+   "io.github.delta/server-maps",
+   "Maps",
+   "Map lookups",
+   "https://github.com/delta/servers",
+   "src/maps",
+   "ok",
+   2,
+   0,
+   "none"
+  ],
+  [
+   "io.github.delta/server-mail",
+   "Mail",
+   "Mail tools",
+   "https://github.com/delta/servers",
+   "src/mail",
+   "ok",
+   3,
+   0,
+   "none"
+  ],
+  [
    "io.example/norepo",
    "No Repo",
    "",

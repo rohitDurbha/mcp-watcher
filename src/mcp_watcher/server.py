@@ -79,6 +79,37 @@ def normalize_repo(url: str) -> str:
     return url
 
 
+def repo_and_path(query: str) -> tuple[str, str]:
+    """Split a repository link into the normalized repository and a folder inside it.
+
+    Accepts links to a folder or file such as github.com/o/r/tree/main/src/x, strips query
+    strings and line anchors, and reads a bare owner/repo as a GitHub repository.
+    """
+    url = normalize_repo(query.split("#", 1)[0].split("?", 1)[0])
+    parts = url.split("/")
+    for i in range(3, len(parts) - 1):
+        if parts[i] in ("tree", "blob"):
+            return "/".join(parts[:i]), "/".join(parts[i + 2 :])
+    if len(parts) == 2 and "." not in parts[0] and all(parts):
+        return f"github.com/{url}", ""
+    return url, ""
+
+
+def _in_folder(path: str, subfolder: str) -> bool:
+    folder = subfolder.strip("/").lower()
+    return path == folder or path.startswith(f"{folder}/")
+
+
+def _match_repo(servers: list[dict], query: str) -> list[dict]:
+    repo, path = repo_and_path(query)
+    matches = [s for s in servers if s["repo_url"] and normalize_repo(s["repo_url"]) == repo]
+    inside = [s for s in matches if s["subfolder"] and _in_folder(path, s["subfolder"])]
+    if inside:
+        deepest = max(len(s["subfolder"].strip("/")) for s in inside)
+        return [s for s in inside if len(s["subfolder"].strip("/")) == deepest]
+    return matches
+
+
 def _cleared(flag: dict) -> bool:
     return flag.get("dispute", {}).get("status") == "cleared"
 
@@ -119,8 +150,7 @@ def check_server(data: Data, query: str, limit: int = 5) -> dict:
     wanted = query.lower()
     matches = [s for s in servers if s["name"].lower() == wanted]
     if not matches:
-        repo = normalize_repo(query)
-        matches = [s for s in servers if s["repo_url"] and normalize_repo(s["repo_url"]) == repo]
+        matches = _match_repo(servers, query)
     if not matches:
         matches = [
             s for s in servers if wanted in s["name"].lower() or wanted in s["title"].lower()
@@ -236,8 +266,9 @@ def build_server(source: str | None = None) -> MCPServer:
         """Look up a server from the official MCP registry in the latest MCP Watcher scan.
 
         Args:
-            query: Registry name such as io.github.owner/server, a repository URL, or part
-                of a name or title.
+            query: Registry name such as io.github.owner/server, a repository URL or
+                owner/repo, a link to a folder or file in a repository, or part of a name
+                or title.
             limit: Most registry entries to return, from 1 to 20.
 
         Returns the scan status, how many tools were read, and each risk flag with the
