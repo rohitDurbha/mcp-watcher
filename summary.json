@@ -1,0 +1,175 @@
+{
+  "cleared_flags": [
+    "com.agenttrustxrpl/agenttrust-xrpl-escrow|mcp_server.py|create_agent_wallet",
+    "io.github.eamwhite1/xrpl-referee|mcp_server.py|create_agent_wallet",
+    "io.github.shipmail-to/shipmail-mcp|src/tools.ts|shipmail_create_transactional_sender",
+    "io.github.shipmail-to/shipmail-mcp|src/tools.ts|shipmail_update_welcome_sequence"
+  ],
+  "extractor_version": "4",
+  "flagged_unique": {
+    "high": 355,
+    "medium": 399,
+    "watch": 199
+  },
+  "generated_at": "2026-12-12T04:18:10Z",
+  "jobs": {
+    "clone_failed": 3,
+    "no_repo": 34703,
+    "no_supported_source": 12590,
+    "ok": 36066,
+    "stale": 1211,
+    "unreachable": 5350
+  },
+  "jobs_reused": 42224,
+  "largest_repos": [
+    {
+      "repo_url": "https://github.com/mrfentmen/awesome-mcps",
+      "servers": 174,
+      "tools": 8668
+    },
+    {
+      "repo_url": "https://github.com/mrfentmen/awesome-servers",
+      "servers": 3599,
+      "tools": 8668
+    },
+    {
+      "repo_url": "https://github.com/malamutemayhem/unclick-agent-native-endpoints",
+      "servers": 1,
+      "tools": 3667
+    },
+    {
+      "repo_url": "https://github.com/crossly-dev/crossly-mcp",
+      "servers": 2,
+      "tools": 3482
+    },
+    {
+      "repo_url": "https://github.com/mcparmory/registry",
+      "servers": 76,
+      "tools": 3026
+    },
+    {
+      "repo_url": "https://github.com/codespar/mcp-dev-latam",
+      "servers": 127,
+      "tools": 2499
+    },
+    {
+      "repo_url": "https://github.com/royazran/mcp-ads",
+      "servers": 1,
+      "tools": 2380
+    },
+    {
+      "repo_url": "https://github.com/leocelis/stele",
+      "servers": 1,
+      "tools": 2004
+    },
+    {
+      "repo_url": "https://github.com/klavis-ai/klavis",
+      "servers": 1,
+      "tools": 1725
+    },
+    {
+      "repo_url": "https://github.com/shakaran/symfony-agent-mcp",
+      "servers": 1,
+      "tools": 1702
+    },
+    {
+      "repo_url": "https://github.com/servosity/msp-skills",
+      "servers": 108,
+      "tools": 1594
+    },
+    {
+      "repo_url": "https://github.com/zachshallbetter/adobe-mcp",
+      "servers": 6,
+      "tools": 1196
+    },
+    {
+      "repo_url": "https://github.com/zachshallbetter/indesign-mcp-server",
+      "servers": 1,
+      "tools": 1196
+    },
+    {
+      "repo_url": "https://github.com/hostinger/mcp",
+      "servers": 1,
+      "tools": 1130
+    },
+    {
+      "repo_url": "https://github.com/aartiq/servicenow-mcp",
+      "servers": 3,
+      "tools": 1078
+    },
+    {
+      "repo_url": "https://github.com/patsa2561-art/mneme-ai",
+      "servers": 1,
+      "tools": 1075
+    },
+    {
+      "repo_url": "https://github.com/ruvnet/claude-flow",
+      "servers": 1,
+      "tools": 1055
+    },
+    {
+      "repo_url": "https://github.com/mindstone/mcp-servers",
+      "servers": 41,
+      "tools": 1040
+    },
+    {
+      "repo_url": "https://github.com/nirholas/three.ws",
+      "servers": 51,
+      "tools": 914
+    },
+    {
+      "repo_url": "https://github.com/swkstudios/unifi-fabric-mcp-server",
+      "servers": 1,
+      "tools": 719
+    },
+    {
+      "repo_url": "https://github.com/salitronic/eda-agent",
+      "servers": 1,
+      "tools": 704
+    },
+    {
+      "repo_url": "https://github.com/akoskomuves/appstoreconnect-mcp",
+      "servers": 1,
+      "tools": 642
+    },
+    {
+      "repo_url": "https://github.com/homenshum/nodebench-ai",
+      "servers": 1,
+      "tools": 625
+    },
+    {
+      "repo_url": "https://github.com/dearlordylord/huly-mcp",
+      "servers": 1,
+      "tools": 614
+    },
+    {
+      "repo_url": "https://github.com/proagentstore/platform",
+      "servers": 1,
+      "tools": 579
+    }
+  ],
+  "levels": {
+    "high": 379,
+    "low": 1670,
+    "medium": 420,
+    "none": 33420428,
+    "watch": 201
+  },
+  "model_version": "watcher-lr-2",
+  "new_flags": [
+    "io.github.WYRE-AI/scalepad-mcp|src/domains/quoter.ts|scalepad_quoter_quotes_create_section",
+    "io.github.digitalfuture/agentguard-x402|scripts/deploy-cf.mjs|calc",
+    "io.github.noisy/noisy-coding|src/noisy_studio/server.py|brief_realtime",
+    "io.github.taylorwilsdon/workspace-mcp|gmail/gmail_tools.py|draft_gmail_message",
+    "io.github.taylorwilsdon/workspace-mcp|gmail/gmail_tools.py|send_gmail_message",
+    "io.github.wyre-technology/scalepad-mcp|src/domains/quoter.ts|scalepad_quoter_quotes_create_section",
+    "so.transcribe/mcp|src/mcp-tools.json|transcribe"
+  ],
+  "repos_checked": 41114,
+  "repos_cloned": 3706,
+  "resolved_share": 0.6689,
+  "servers": 89923,
+  "servers_with_repo": 55220,
+  "tools": 33423098,
+  "tools_unique": 420597
+}
