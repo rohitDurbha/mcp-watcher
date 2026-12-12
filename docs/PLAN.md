@@ -224,8 +224,11 @@ Every rule message now explains the risk in plain words for the person reading a
 
 Step 3 continues with the second stage under option one. `research/second_stage.py` now reports option one beside both stages together, recomputes first stage levels with the current rules, and scores the development sample as a third review set. Its frozen embedding run needs the encoder download, so it runs in the `phase7-second-stage` workflow.
 
+The frozen embedding run under option one finished on December 12, 2026, and the model card holds its full table. It counted 12 of the 16 real attacks against 13 for the first stage, with no false positive among 535 curated benign tools. The one attack it lost stays in the watch tier, so nothing disappears from view. Sample B precision rose from 9 percent at draw time to 12.5 percent, with an interval of 5 to 28 percent. Both exit criteria for Phase 7 are still missed. The development sample shows that the high flags are now clean, while every remaining false alarm is a medium flag. Most of those are low mentions of secrets or configuration files that the classifier lifted, and the second stage keeps nearly all of them at its fixed threshold.
+
 ## Needs Rohit
 
+- Phase 7 needs one more decision about medium flags, because the high flags are now clean. One option stops the classifier from lifting a low mention into a counted flag, so those tools move to the watch tier. Another option raises the second stage threshold, which would be a choice made after seeing these results. Whichever is chosen, the policy is then frozen and measured once on a fresh sample C.
 - The labels for the December development sample in `datasets/registry_review_dev.json` were drafted from the tool text and wait for confirmation. Only one of them is a concern, and it is a telemetry tool in the watch tier that reports on the conversation without asking.
 - The labels for samples A and B were drafted from the tool text and evidence, and they still wait for confirmation.
 

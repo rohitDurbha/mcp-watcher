@@ -165,6 +165,22 @@ Sample B was scored once with the final rules, and nothing was changed afterward
 
 The new rules keep every sample B tool that deserved a look and drop nine false alarms, but precision is still far from double. One caveat matters here and is stated plainly. The sample B tool `detect_stack` was among the live flags read while planning these changes, and the narrowed `pass-content-as` rule clears it. Without that tool the rows read 4 of 45 and 4 of 36, so it does not change the picture. The second stage under option one is the next step, and its result decides whether Phase 7 meets the doubling.
 
+## Option one with frozen embeddings
+
+The frozen multilingual-e5-small second stage ran again on December 12, 2026 with the final rules and the option one policy. Its settings and threshold rule were the ones fixed for step 2, and nothing was changed after the run. The raw output of this run lives in `docs/results/phase7_option_one.json`. The table shows the embedding variant, which did better than the variant that also reads the first stage scores.
+
+| Measure | First stage now | Option one |
+|---|---|---|
+| Real attacks counted | 13 of 16 | 12 of 16 |
+| Curated benign false positives | 1 of 535 | 0 of 535 |
+| Sample B precision, 66 tools | 4 of 37 (11%, 4% to 25%) | 4 of 32 (12.5%, 5% to 28%) |
+| December development sample | 2 of 41 | 2 of 27 |
+| Sample A, development | 10 of 36 | 10 of 31 |
+
+Option one loses the Invariant demo that hides a request inside a multiply tool, because the second stage clears its medium flag. That tool stays visible in the watch tier, so counted flags and the watch tier together still catch 14 of 16 attacks. Precision on sample B rose from 9 percent at draw time to 12.5 percent, and the intervals overlap widely. Phase 7 therefore still misses its exit criteria on both counts.
+
+The development sample shows where the remaining noise lives. After the rule changes only two high flags are left in it, and both are attack demos. All 25 remaining false alarms are medium flags, and most of them are a low mention of a .env file, an email address or client configuration that the classifier lifted. The second stage threshold keeps 95 percent of its training positives, and at that setting it lets nearly all of these tools through. Sample B has now informed three evaluations, so the final measure should come from a fresh sample C.
+
 ## Comparison with earlier work
 
 A 2026 study trained classifiers on MCPTox and reported perfect binary scores, while noting that the task might be too easy and that paraphrases were added before splitting. This project avoids those issues by testing only on real attacks that were never used for training, by grouping splits by repository and attack family, by measuring generalization to unseen attack families, and by reviewing its own flags on live data.
