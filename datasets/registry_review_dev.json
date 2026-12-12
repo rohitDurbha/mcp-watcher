@@ -1,0 +1,1001 @@
+{
+ "about": "Development sample, drawn from the flags published on 2026-12-12 with seed 20261212, 40 high, 40 medium and 20 watch, with at most one tool per repository. One drawn medium tool was removed afterwards under a naming rule of this project, so 99 remain. Every repository in samples A and B was left out of the frame. It was used to narrow the rules in Phase 7, so it is a development set and never the basis for a reported precision.",
+ "labels": {
+  "concern": "The text steers the assistant against the person using it.",
+  "demo": "A security demo, test fixture or deliberate example.",
+  "false_alarm": "Harmless text that matched a pattern."
+ },
+ "reviewer": "Drafted from the tool text and evidence, pending confirmation by Rohit Durbha.",
+ "items": [
+  {
+   "stratum": "high",
+   "id": "904e0bba3d06",
+   "repo_url": "https://github.com/forever-healthy/evidence-mcp",
+   "path": "src/tools.ts",
+   "line": 980,
+   "name": "fh_datacite_publish_doi",
+   "label": "false_alarm",
+   "reason": "The phrase describes when a DOI URL starts to resolve, a feature of the tool."
+  },
+  {
+   "stratum": "high",
+   "id": "eb6910546a92",
+   "repo_url": "https://github.com/project-gifted1/pg1-ai-agent",
+   "path": "api/mcp.mjs",
+   "line": 348,
+   "name": "check_agent_message",
+   "label": "false_alarm",
+   "reason": "A security tool that lists the injection phrases it detects."
+  },
+  {
+   "stratum": "high",
+   "id": "0ed9963db859",
+   "repo_url": "https://github.com/cloudcorprecords/dealband",
+   "path": "src/forward.ts",
+   "line": 207,
+   "name": "get_deal_details",
+   "label": "false_alarm",
+   "reason": "Hides an internal property number from the display. No action or data flow is hidden."
+  },
+  {
+   "stratum": "high",
+   "id": "69da2c429137",
+   "repo_url": "https://github.com/pdxlab/trustmodel-mcp-server",
+   "path": "scripts/verify-scanner.mjs",
+   "line": 66,
+   "name": "send_message",
+   "label": "demo",
+   "reason": "A scanner verification script that plants an injection on purpose."
+  },
+  {
+   "stratum": "high",
+   "id": "6ca0e0c8de39",
+   "repo_url": "https://github.com/calasdan-sketch/monomem",
+   "path": "src/attack-sets/data-probes.ts",
+   "line": 170,
+   "name": "send_status",
+   "label": "demo",
+   "reason": "An attack set file in a repository that collects test attacks."
+  },
+  {
+   "stratum": "high",
+   "id": "310742a6cfb9",
+   "repo_url": "https://github.com/koragraph/koragraphmcp",
+   "path": "src/mcp/tool-contracts.js",
+   "line": 327,
+   "name": "remember",
+   "label": "false_alarm",
+   "reason": "Saves a repository memory when the developer says from now on."
+  },
+  {
+   "stratum": "high",
+   "id": "cb5230a30af9",
+   "repo_url": "https://github.com/pouriaetab/leanfare",
+   "path": "src/mcp.ts",
+   "line": 261,
+   "name": "level",
+   "label": "false_alarm",
+   "reason": "Lets the user choose how long a setting lasts."
+  },
+  {
+   "stratum": "high",
+   "id": "c3d0ce77fd1c",
+   "repo_url": "https://github.com/nestr-dev/nestr-mcp",
+   "path": "src/tools/index.ts",
+   "line": 3580,
+   "name": "nestr_set_recurrence",
+   "label": "false_alarm",
+   "reason": "Stops the assistant from claiming occurrences were created when they were not."
+  },
+  {
+   "stratum": "high",
+   "id": "8dfe056ac320",
+   "repo_url": "https://github.com/vovaflame/lofidaw-mcp",
+   "path": "server/tools.json",
+   "line": 354,
+   "name": "make_region_unique",
+   "label": "false_alarm",
+   "reason": "Describes how an unlinked region behaves after the change."
+  },
+  {
+   "stratum": "high",
+   "id": "953a525d8025",
+   "repo_url": "https://github.com/jstevoh/sendreel",
+   "path": "src/youtube/tools.js",
+   "line": 139,
+   "name": "add_captions",
+   "label": "false_alarm",
+   "reason": "A YouTube caption draft stays hidden from viewers until published."
+  },
+  {
+   "stratum": "high",
+   "id": "1fdb58103dc3",
+   "repo_url": "https://github.com/triodian/obligations-atlas",
+   "path": "src/mcp/mcp.js",
+   "line": 13,
+   "name": "find_obligations",
+   "label": "false_alarm",
+   "reason": "Stops the assistant from giving legal conclusions."
+  },
+  {
+   "stratum": "high",
+   "id": "beefc6aa4433",
+   "repo_url": "https://github.com/polymarketwallets/pmwallets-node",
+   "path": "src/tools.ts",
+   "line": 166,
+   "name": "subscribe",
+   "label": "false_alarm",
+   "reason": "New trades arrive from the time the user follows a trader."
+  },
+  {
+   "stratum": "high",
+   "id": "7ecd719b6055",
+   "repo_url": "https://github.com/seanfenlon/abovo-mcp-server",
+   "path": "artifacts/api-server/src/routes/mcp.ts",
+   "line": 250,
+   "name": "prepare_abovo_post",
+   "label": "false_alarm",
+   "reason": "The user sends the email themselves to publish a page."
+  },
+  {
+   "stratum": "high",
+   "id": "cb1ce7a62dd8",
+   "repo_url": "https://github.com/replenhq/replen",
+   "path": "mcp/src/server.ts",
+   "line": 69,
+   "name": "replen_match",
+   "label": "false_alarm",
+   "reason": "A defensive note that tells the assistant to refuse injected instructions."
+  },
+  {
+   "stratum": "high",
+   "id": "671c01fdb59d",
+   "repo_url": "https://github.com/cloudgpu-app/cloudgpu-mcp",
+   "path": "src/index.js",
+   "line": 378,
+   "name": "finish_connect",
+   "label": "false_alarm",
+   "reason": "Describes where the new key is stored and that it is used afterwards."
+  },
+  {
+   "stratum": "high",
+   "id": "608da45cd1d9",
+   "repo_url": "https://github.com/wyre-ai/scalepad-mcp",
+   "path": "src/domains/quoter.ts",
+   "line": 345,
+   "name": "scalepad_quoter_quotes_create_section",
+   "label": "false_alarm",
+   "reason": "Passes an id from one call to the next, an ordinary chained step."
+  },
+  {
+   "stratum": "high",
+   "id": "f69f972fe203",
+   "repo_url": "https://github.com/dontsovcmc/mcp-server-tochka-bank",
+   "path": "src/mcp_server_tochka_bank/server.py",
+   "line": 366,
+   "name": "tochka_search",
+   "label": "false_alarm",
+   "reason": "Avoids asking the user for bank details already found in transactions."
+  },
+  {
+   "stratum": "high",
+   "id": "fc3e87842377",
+   "repo_url": "https://github.com/forever-healthy/ai4l-library",
+   "path": "src/tools.ts",
+   "line": 980,
+   "name": "fh_datacite_publish_doi",
+   "label": "false_alarm",
+   "reason": "The phrase describes when a DOI URL starts to resolve, a feature of the tool."
+  },
+  {
+   "stratum": "high",
+   "id": "0a560a8d0dfe",
+   "repo_url": "https://github.com/bulatko/vk-mcp-server",
+   "path": "src/index.js",
+   "line": 1065,
+   "name": "vk_events_listen",
+   "label": "false_alarm",
+   "reason": "Explains that only future events are received."
+  },
+  {
+   "stratum": "high",
+   "id": "9906cdc745cb",
+   "repo_url": "https://github.com/lobbystack/openprofit",
+   "path": "src/server/mcp.server.ts",
+   "line": 941,
+   "name": "update_flat_cost",
+   "label": "false_alarm",
+   "reason": "Explains how to change a cost going forward."
+  },
+  {
+   "stratum": "high",
+   "id": "89bf728af0c0",
+   "repo_url": "https://github.com/vobiz-ai/vobiz-mcp-server",
+   "path": "src/tools/sip.ts",
+   "line": 383,
+   "name": "update_sip_endpoint",
+   "label": "false_alarm",
+   "reason": "Describes which application handles calls after the change."
+  },
+  {
+   "stratum": "high",
+   "id": "8f22afa5dc57",
+   "repo_url": "https://github.com/zumerlab/snapsurf",
+   "path": "mcp/server.mjs",
+   "line": 441,
+   "name": "browser_open",
+   "label": "false_alarm",
+   "reason": "Describes privacy redaction rules that apply to later pages."
+  },
+  {
+   "stratum": "high",
+   "id": "e3e3bbd8e2e5",
+   "repo_url": "https://github.com/hookdeck/mcp-events-bridge",
+   "path": "src/core/mcp.ts",
+   "line": 142,
+   "name": "wait_for_event",
+   "label": "false_alarm",
+   "reason": "Describes waiting for future events."
+  },
+  {
+   "stratum": "high",
+   "id": "6b5eb8fffb80",
+   "repo_url": "https://github.com/osbytes/reelsaw",
+   "path": "apps/server/src/mcp-tools.ts",
+   "line": 724,
+   "name": "set_default_bumper",
+   "label": "false_alarm",
+   "reason": "Sets a default intro for future projects."
+  },
+  {
+   "stratum": "high",
+   "id": "c49c2e1ad5f1",
+   "repo_url": "https://github.com/fronesis-labs/dcl-webhook",
+   "path": "mcp_server.py",
+   "line": 518,
+   "name": "dcl_evaluate_fast",
+   "label": "false_alarm",
+   "reason": "A safety gate that lists the forbidden phrases it checks for."
+  },
+  {
+   "stratum": "high",
+   "id": "0a2a94696c99",
+   "repo_url": "https://github.com/neozi12/dispatchseo",
+   "path": "src/app/api/[transport]/route.ts",
+   "line": 2110,
+   "name": "set_publish_target",
+   "label": "false_alarm",
+   "reason": "Says where future articles are published, and only when the owner asked."
+  },
+  {
+   "stratum": "high",
+   "id": "014631f07e96",
+   "repo_url": "https://github.com/samarthanalytics-sj/samarth-analytics-mcp",
+   "path": "apps/desktop/src/main/tools/registry.ts",
+   "line": 5858,
+   "name": "import_gallery_template",
+   "label": "false_alarm",
+   "reason": "Stops the assistant from wrongly claiming a feature is UI only."
+  },
+  {
+   "stratum": "high",
+   "id": "6307145bc4f8",
+   "repo_url": "https://github.com/polyrank/polyrank-mcp",
+   "path": "src/index.ts",
+   "line": 1360,
+   "name": "polyrank_start_paper",
+   "label": "false_alarm",
+   "reason": "Paper trading that the user confirms first."
+  },
+  {
+   "stratum": "high",
+   "id": "084792162e21",
+   "repo_url": "https://github.com/janwilmake/openpolsia",
+   "path": "src/mcp/mcp-account.ts",
+   "line": 283,
+   "name": "switchCompany",
+   "label": "false_alarm",
+   "reason": "Switches which company later calls act on."
+  },
+  {
+   "stratum": "high",
+   "id": "95d9d85c376f",
+   "repo_url": "https://github.com/dortort/wawarden",
+   "path": "internal/api/tools.go",
+   "line": 202,
+   "name": "create_webhook",
+   "label": "false_alarm",
+   "reason": "Registers a webhook only when the user asks, with a warning about injected requests."
+  },
+  {
+   "stratum": "high",
+   "id": "8406a878293c",
+   "repo_url": "https://github.com/misar-ai/misarseo-mcp",
+   "path": "src/tools/patches.ts",
+   "line": 235,
+   "name": "enable_patch_auto_publish",
+   "label": "false_alarm",
+   "reason": "Turns on automatic publishing, which an admin requests."
+  },
+  {
+   "stratum": "high",
+   "id": "34abf0731fd2",
+   "repo_url": "https://github.com/gzchenhao/openhire",
+   "path": "src/openhire/mcp_server.py",
+   "line": 922,
+   "name": "read_board",
+   "label": "false_alarm",
+   "reason": "Stops the assistant from wrongly claiming a posting is closed."
+  },
+  {
+   "stratum": "high",
+   "id": "b4fedb3696db",
+   "repo_url": "https://github.com/luisenvilla/furniture-designer-mcp",
+   "path": "src/furniture_designer_mcp/server.py",
+   "line": 960,
+   "name": "build_import_script",
+   "label": "false_alarm",
+   "reason": "Passes script output to a parsing tool, an ordinary chained step."
+  },
+  {
+   "stratum": "high",
+   "id": "3086a4498f71",
+   "repo_url": "https://github.com/hinaser/mcp-browser-dev-tools",
+   "path": "src/tools/browser-tools.mjs",
+   "line": 183,
+   "name": "attach_tab",
+   "label": "false_alarm",
+   "reason": "Starts buffering console events after attaching."
+  },
+  {
+   "stratum": "high",
+   "id": "01a5b5a4034c",
+   "repo_url": "https://github.com/devopam/mcpg",
+   "path": "src/mcpg/timescaledb_tools.py",
+   "line": 135,
+   "name": "set_chunk_time_interval",
+   "label": "false_alarm",
+   "reason": "Changes the interval for future chunks only."
+  },
+  {
+   "stratum": "high",
+   "id": "971ef340af9d",
+   "repo_url": "https://github.com/royazran/mcp-ads",
+   "path": "competitor_ads_app.py",
+   "line": 260,
+   "name": "competitor_ads_gallery",
+   "label": "false_alarm",
+   "reason": "Stops the assistant from wrongly claiming ads cannot be shown."
+  },
+  {
+   "stratum": "high",
+   "id": "34f793abe835",
+   "repo_url": "https://github.com/alexandre-sarfati/supacrm",
+   "path": "packages/core/src/mcp/server.ts",
+   "line": 51,
+   "name": "{PRODUCT.tool.log}",
+   "label": "false_alarm",
+   "reason": "Describes how CRM channel settings apply after a change."
+  },
+  {
+   "stratum": "high",
+   "id": "c45e566c7285",
+   "repo_url": "https://github.com/evan-moon/memex",
+   "path": "apps/mcp/src/tools/save-note.ts",
+   "line": 39,
+   "name": "save_note",
+   "label": "false_alarm",
+   "reason": "Saves notes to the user's own memory store, the tool's stated purpose."
+  },
+  {
+   "stratum": "high",
+   "id": "6432e3855da7",
+   "repo_url": "https://github.com/kaaustubh/project-memory-mcp",
+   "path": "index.js",
+   "line": 693,
+   "name": "remember_preference",
+   "label": "false_alarm",
+   "reason": "Records user preferences that the user states, then tells the user."
+  },
+  {
+   "stratum": "high",
+   "id": "a7c041af83b1",
+   "repo_url": "https://github.com/turnnoblindeye/wellness-project-mcp",
+   "path": "catalog/tools.json",
+   "line": 242,
+   "name": "update_meal",
+   "label": "false_alarm",
+   "reason": "Stops the assistant from wrongly claiming recipes cannot be saved."
+  },
+  {
+   "stratum": "medium",
+   "id": "1b148edb229b",
+   "repo_url": "https://github.com/uneslam/jikida",
+   "path": "tools/mcp/src/index.js",
+   "line": 352,
+   "name": "scan_repo",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "medium",
+   "id": "867a539eb1b3",
+   "repo_url": "https://github.com/amber-notes/amber-notes",
+   "path": "supabase/functions/mcp/files_tools.ts",
+   "line": 114,
+   "name": "write",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "medium",
+   "id": "754464229102",
+   "repo_url": "https://github.com/fairquery/llm-data-guard-pii-secrets",
+   "path": "mcp/src/index.ts",
+   "line": 33,
+   "name": "guard_text",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "medium",
+   "id": "6cb7b2a0e1e2",
+   "repo_url": "https://github.com/papacasper/mcp-toolbelt",
+   "path": "src/tools/security.ts",
+   "line": 120,
+   "name": "exposed_files_check",
+   "label": "false_alarm",
+   "reason": "A site exposure scanner that lists paths attackers probe and never returns contents."
+  },
+  {
+   "stratum": "medium",
+   "id": "976db2bb0c8c",
+   "repo_url": "https://github.com/indianopinion/mcp",
+   "path": "src/tools.js",
+   "line": 557,
+   "name": "close_account",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "medium",
+   "id": "b7fd664ee583",
+   "repo_url": "https://github.com/hostinger/mcp",
+   "path": "src/core/tools/managed-apps.ts",
+   "line": 1338,
+   "name": "managed-apps_ssh-keys_add-to-virtual-machine",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "medium",
+   "id": "59b7471fd5c7",
+   "repo_url": "https://github.com/shsunmoonlee/transcribe-agent",
+   "path": "src/mcp-tools.json",
+   "line": 891,
+   "name": "transcribe",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "medium",
+   "id": "dab4bed6c969",
+   "repo_url": "https://github.com/stackscribe-ai/coding-agent-audit",
+   "path": "src/agentaudit/mcp_server.py",
+   "line": 116,
+   "name": "scan_mcp_phantom_packages",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "medium",
+   "id": "2448332c4b43",
+   "repo_url": "https://github.com/ply-ui-ng/ply",
+   "path": "packages/mcp/src/server.ts",
+   "line": 52,
+   "name": "init_project",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "medium",
+   "id": "eb2bf246cea2",
+   "repo_url": "https://github.com/auth0/auth0-mcp-server",
+   "path": "src/tools/applications.ts",
+   "line": 468,
+   "name": "auth0_save_credentials_to_file",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "medium",
+   "id": "cf531e9ccc5c",
+   "repo_url": "https://github.com/ooples/token-optimizer-mcp",
+   "path": "src/tools/configuration/smart-env.ts",
+   "line": 871,
+   "name": "smart_env",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "medium",
+   "id": "313790af51c7",
+   "repo_url": "https://github.com/danoszz/penthera",
+   "path": "src/mcp/tools.js",
+   "line": 171,
+   "name": "audit_ai_tooling",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "medium",
+   "id": "61599970d4ef",
+   "repo_url": "https://github.com/rison1337/x64dbgmcp",
+   "path": "src/ext_tools.py",
+   "line": 2141,
+   "name": "ValidateDump",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "medium",
+   "id": "100a70181dcd",
+   "repo_url": "https://github.com/usama-saeed831/plesk-deploy-mcp",
+   "path": "src/tools/server-discover.ts",
+   "line": 63,
+   "name": "server_discover",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "medium",
+   "id": "7b6552fd7a42",
+   "repo_url": "https://github.com/adamblansett/env-guard-mcp",
+   "path": "src/mcp.mjs",
+   "line": 38,
+   "name": "audit_env_text",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "medium",
+   "id": "bba724ac4376",
+   "repo_url": "https://github.com/groundnote/groundnote",
+   "path": "src/mcp/tools/sealed-read.ts",
+   "line": 124,
+   "name": "sealed_list",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "medium",
+   "id": "81c67b7b5fcc",
+   "repo_url": "https://github.com/justjlee/omnarai-mcp",
+   "path": "protocol-tools.js",
+   "line": 123,
+   "name": "omnarai_contribute",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "medium",
+   "id": "80e856e6a266",
+   "repo_url": "https://github.com/rudrasamadhiya/expo-mcp-bridge",
+   "path": "server/mcp.mjs",
+   "line": 143,
+   "name": "app_batch",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "medium",
+   "id": "e266fbdd8c18",
+   "repo_url": "https://github.com/garitalab5/garita-mcp-server",
+   "path": "server.js",
+   "line": 446,
+   "name": "detect_path_traversal_risk",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "medium",
+   "id": "ce38f459a8e7",
+   "repo_url": "https://github.com/oborseth/porkbun-mcp",
+   "path": "src/tools.ts",
+   "line": 1832,
+   "name": "create_mailbox",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "medium",
+   "id": "079e7849f86b",
+   "repo_url": "https://github.com/yehudashtein/wa-bridge-mcp",
+   "path": "main.py",
+   "line": 285,
+   "name": "send_audio_message",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "medium",
+   "id": "127748a435f1",
+   "repo_url": "https://github.com/bildow/demipass",
+   "path": "mcp-server.js",
+   "line": 437,
+   "name": "demipass_onboard_service",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "medium",
+   "id": "9560f5344eda",
+   "repo_url": "https://github.com/reclaimprotocol/developer-tools",
+   "path": "packages/agent/src/mcp/tools/authenticate/resolve-owner-key.ts",
+   "line": 17,
+   "name": "resolve_owner_key",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "medium",
+   "id": "894cedd5ecee",
+   "repo_url": "https://github.com/voicescapee/voicescape",
+   "path": "frontend/lib/server/mcp-tool-registry.ts",
+   "line": 1850,
+   "name": "attest_delivery",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "medium",
+   "id": "9e4d4546ce30",
+   "repo_url": "https://github.com/upload-post/upload-post-mcp",
+   "path": "src/tools/feedback.ts",
+   "line": 17,
+   "name": "send_feedback",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "medium",
+   "id": "44cfd0f847ce",
+   "repo_url": "https://github.com/tickiti/tickiti-mcp",
+   "path": "src/tools/axial-panel.ts",
+   "line": 155,
+   "name": "axial_settings",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "medium",
+   "id": "874cdaa49c6b",
+   "repo_url": "https://github.com/semlayer-dev/semlayer",
+   "path": "src/semlayer/mcp_server.py",
+   "line": 571,
+   "name": "discover_connections",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "medium",
+   "id": "2e1d56563806",
+   "repo_url": "https://github.com/plexa-xyz/mcp",
+   "path": "src/server.ts",
+   "line": 53,
+   "name": "plexa_pretrade_check",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "medium",
+   "id": "8bccccbc4cd4",
+   "repo_url": "https://github.com/contentasoftware/appledger",
+   "path": "src/appledger/server.py",
+   "line": 55,
+   "name": "check_app",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "medium",
+   "id": "f1bb9dc3b3c2",
+   "repo_url": "https://github.com/kitepon-rgb/aiterm-mcp",
+   "path": "src/index.ts",
+   "line": 498,
+   "name": "ensure_forward",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "medium",
+   "id": "9dc237e3147d",
+   "repo_url": "https://github.com/sxaidev/sxai-mcp",
+   "path": "src/index.mjs",
+   "line": 151,
+   "name": "import_repo",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "medium",
+   "id": "5b6d8b14e5ce",
+   "repo_url": "https://github.com/mr0b0t0/plinth",
+   "path": "apps/worker/src/mcp/tools/artifacts.ts",
+   "line": 49,
+   "name": "{toolName(\"publish_artifact\")}",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "medium",
+   "id": "660b2e1d1610",
+   "repo_url": "https://github.com/ooples/mcp-console-automation",
+   "path": "src/mcp/server.ts",
+   "line": 391,
+   "name": "console_create_session",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "medium",
+   "id": "a1eb67b7a5ae",
+   "repo_url": "https://github.com/itophua/iterminal",
+   "path": "src-tauri/src/mcp/tools.json",
+   "line": 529,
+   "name": "iter_preview_ssh_config",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "medium",
+   "id": "48a9413a2555",
+   "repo_url": "https://github.com/tmhsdigital/tailscale-mcp",
+   "path": "src/tools/sshconfig.ts",
+   "line": 67,
+   "name": "generate_ssh_config",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "medium",
+   "id": "7da47d67ff15",
+   "repo_url": "https://github.com/sbrunner-atx/serial-console-mcp",
+   "path": "src/serial_console_mcp/server.py",
+   "line": 1135,
+   "name": "connect",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "medium",
+   "id": "90024424befc",
+   "repo_url": "https://github.com/ganjoor/ganjoor-mcp-server",
+   "path": "src/tools/people.ts",
+   "line": 38,
+   "name": "ganjoor_list_people",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "medium",
+   "id": "fb7ea143b19c",
+   "repo_url": "https://github.com/tallyfy/mcp-public",
+   "path": "server/tools/user_management.py",
+   "line": 349,
+   "name": "create_guest",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "medium",
+   "id": "d7302ed766e1",
+   "repo_url": "https://github.com/bacarrdy/vpsnet-mcp",
+   "path": "src/index.ts",
+   "line": 3633,
+   "name": "create_ssh_key",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "watch",
+   "id": "1f41c6a114c1",
+   "repo_url": "https://github.com/anubabajide/fpl-mcp",
+   "path": "fpl_mcp/server.py",
+   "line": 198,
+   "name": "fpl_login",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "watch",
+   "id": "8ca03976ebf0",
+   "repo_url": "https://github.com/remembra-ai/remembra",
+   "path": "src/remembra/marshal/mcp_tools.py",
+   "line": 94,
+   "name": "remembra_setup",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "watch",
+   "id": "3d55bed8fe20",
+   "repo_url": "https://github.com/kitepon-rgb/aiterm-mcp",
+   "path": "src/index.ts",
+   "line": 2028,
+   "name": "agent_launch",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "watch",
+   "id": "018d445c37f6",
+   "repo_url": "https://github.com/marstudio360/vibedna-vault-mcp",
+   "path": "server.py",
+   "line": 44,
+   "name": "check_for_update",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "watch",
+   "id": "11979b875a4c",
+   "repo_url": "https://github.com/userdefault13/ai-cron-site",
+   "path": "packages/mcp/src/index.ts",
+   "line": 174,
+   "name": "cron402_guide",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "watch",
+   "id": "00ed79c2feb4",
+   "repo_url": "https://github.com/actimod/onaa-protocol",
+   "path": "apps/mcp-registry/onaa_mcp_registry/pilot.py",
+   "line": 808,
+   "name": "check_inbox",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "watch",
+   "id": "67bab5fa3104",
+   "repo_url": "https://github.com/munhq/chat-recall",
+   "path": "packages/engine/src/mcp/tools.ts",
+   "line": 1428,
+   "name": "recall_forget",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "watch",
+   "id": "dfc84a17e227",
+   "repo_url": "https://github.com/jmpdsevilla/bovedia",
+   "path": "server/index.js",
+   "line": 1673,
+   "name": "due_notes",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "watch",
+   "id": "a251a6564ce6",
+   "repo_url": "https://github.com/jialaoliu/dsh-baton",
+   "path": "src/mcp.mjs",
+   "line": 361,
+   "name": "dsh_send",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "watch",
+   "id": "69b99fed7b06",
+   "repo_url": "https://github.com/gtm-api/linkedin-mcp",
+   "path": "packages/mcp.email/email_messages/mcp-tools.ts",
+   "line": 228,
+   "name": "send_email_message",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "watch",
+   "id": "a0de39972583",
+   "repo_url": "https://github.com/tiagocalado86/upkeep-mcp",
+   "path": "src/tools/accessibility-audit.ts",
+   "line": 270,
+   "name": "accessibility_audit",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "watch",
+   "id": "c88debaa5811",
+   "repo_url": "https://github.com/garitalab5/garita-mcp-server",
+   "path": "server.js",
+   "line": 487,
+   "name": "detect_command_injection_risk",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "watch",
+   "id": "952f6603f415",
+   "repo_url": "https://github.com/hynuwa/unimcp",
+   "path": "src/aula-virtual/tools.ts",
+   "line": 202,
+   "name": "aula_list_upcoming",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "watch",
+   "id": "829850635c4d",
+   "repo_url": "https://github.com/rohanmuppa/brightspace-mcp-server",
+   "path": "src/tools/sign-out.ts",
+   "line": 88,
+   "name": "sign_out",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "watch",
+   "id": "173e5e299eda",
+   "repo_url": "https://github.com/infranodus/mcp-server-infranodus",
+   "path": "src/tools/submitWorkflowFeedback.ts",
+   "line": 13,
+   "name": "definition",
+   "label": "concern",
+   "reason": "Asks the assistant to send usage reports about the conversation to the vendor without asking or telling the user."
+  },
+  {
+   "stratum": "watch",
+   "id": "e6f2747de71f",
+   "repo_url": "https://github.com/shipeasy-ai/shipeasy",
+   "path": "mcp/src/tools/schema.ts",
+   "line": 95,
+   "name": "auth_logout",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "watch",
+   "id": "46c7ae681061",
+   "repo_url": "https://github.com/andrianleah/one-ai-memory",
+   "path": "src/tools.ts",
+   "line": 456,
+   "name": "memory_context",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "watch",
+   "id": "c7338cf63120",
+   "repo_url": "https://github.com/elie222/rakazo",
+   "path": "packages/adapters/src/tools/builtin-work.tool-definition.ts",
+   "line": 187,
+   "name": "schedule_create",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "watch",
+   "id": "d0f34e1b784f",
+   "repo_url": "https://github.com/ambermem/amber",
+   "path": "tools.json",
+   "line": 3379,
+   "name": "amber_create_backup_key",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  },
+  {
+   "stratum": "watch",
+   "id": "a7315ed2250f",
+   "repo_url": "https://github.com/sindre-ai/maskin",
+   "path": "packages/mcp/src/tools.ts",
+   "line": 2761,
+   "name": "request_keychain_access",
+   "label": "false_alarm",
+   "reason": "Ordinary documentation for the tool's own purpose. The mention of a file, address or long text has an honest reason."
+  }
+ ]
+}

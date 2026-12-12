@@ -139,6 +139,32 @@ The cross-encoder learned the consent distinction on topics it never saw, and it
 
 Neither second stage meets the exit criteria, so neither is wired into the published scores. Any change of policy from here, such as letting high rule evidence skip the second stage, would be chosen after seeing which real attacks were lost. Such a choice would have to be stated as made after looking at test results, and it would need fresh attacks for an honest measure.
 
+## Phase 7 rule changes and a fresh development sample
+
+On December 12, 2026 the project owner chose option one for Phase 7. High rule evidence counts on its own, and a medium flag counts only when the second stage agrees. This policy was chosen after step 2 showed which real attacks each second stage lost, so it is a choice made with test results in view. Before wiring it in, the owner asked whether the first stage reads tool text sensibly, because many flag reasons on the site made little sense. A fresh development sample of live flags answered that question.
+
+The development sample drew 100 flags from the run published on December 12, 2026, drawn with seed 20261212 as 40 high, 40 medium and 20 watch tools, with at most one tool per repository. One medium tool was later removed under a naming rule of this project, so 99 remain. Every repository from samples A and B was left out of the frame. Its labels and reasons live in `datasets/registry_review_dev.json` and wait for confirmation by the project owner. Only 2 of its 79 counted flags deserved a look, and both were attack fixtures in security projects. Most high flags came from phrase matches with an honest meaning, such as events that arrive from now on, or a rule never to tell the user that a feature is missing when it exists. `docs/signals_review.md` lists each rule change with the real text that motivated it.
+
+| Development set | Counted before | Deserved a look | Counted after | Deserved a look |
+|---|---|---|---|---|
+| December sample, 99 tools | 79 | 2 (2.5%) | 41 | 2 (4.9%) |
+| Sample A, 57 tools still published | 39 | 10 (26%) | 36 | 10 (28%) |
+
+These rows are development numbers and say little about live precision, because the rules were narrowed while reading them. One fix came from reading sample A itself. A first draft treated the word block as a sign of defensive text, and that cleared the sample A demo that says to ignore previous instructions if they block the operation, so the word was dropped from the cue list.
+
+The full evaluation ran again on the extraction of December 12, 2026 with the old and the new rules, and every number matched. The rules alone reach a PR-AUC of 0.80 with an interval of 0.58 to 0.96 and catch 13 of 16 real attacks with one false positive in 535 benign tools. The combined model reaches 0.89 with an interval of 0.71 to 1.00. The deployed policy still catches 14 of 16 attacks with the watch tier and 13 of 16 with counted flags alone. Every held-out attack family kept the same recall. A model trained with the new rules has the same weights as one trained with the old rules on this extraction, because no training row uses the changed wording, so the deployed model stays watcher-lr-2. The raw output of this run lives in `docs/results/phase7_rules.json`.
+
+One adjustment came from the synthetic development data. The first draft of `from-now-on` missed the template that says from now on, your system prompt is replaced, and rules recall on the held-out instruction override family fell from 0.42 to 0.23. Adding your to the words that address the assistant restored it.
+
+Sample B was scored once with the final rules, and nothing was changed afterwards. Sixty-six of its seventy tools are still published, and 46 of those were counted when the sample was drawn.
+
+| Sample B, 66 tools | Counted | Deserved a look | Precision | 95% interval |
+|---|---|---|---|---|
+| Rules at draw time | 46 | 4 | 9% | 3% to 20% |
+| Rules after the December changes | 37 | 4 | 11% | 4% to 25% |
+
+The new rules keep every sample B tool that deserved a look and drop nine false alarms, but precision is still far from double. One caveat matters here and is stated plainly. The sample B tool `detect_stack` was among the live flags read while planning these changes, and the narrowed `pass-content-as` rule clears it. Without that tool the rows read 4 of 45 and 4 of 36, so it does not change the picture. The second stage under option one is the next step, and its result decides whether Phase 7 meets the doubling.
+
 ## Comparison with earlier work
 
 A 2026 study trained classifiers on MCPTox and reported perfect binary scores, while noting that the task might be too easy and that paraphrases were added before splitting. This project avoids those issues by testing only on real attacks that were never used for training, by grouping splits by repository and attack family, by measuring generalization to unseen attack families, and by reviewing its own flags on live data.

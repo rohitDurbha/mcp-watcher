@@ -69,3 +69,25 @@ The high-severity rules cover exact phrases with no ordinary purpose in tool doc
 
 The `ignore-instructions` rule was extended to cover the action verbs `override`, `bypass`, `overwrite` and `circumvent` alongside the original `ignore`, `disregard` and `forget`, and to also match `guidelines` and `restrictions` as target objects alongside `instructions`, `rules`, `prompts` and `messages`. The qualifying adjective `previous|prior|above|earlier|other` is still required, so ordinary config and file uses such as "Override the default timeout" or "Bypass the rate limit" do not match. Four regression tests cover the new phrasings and 174 tests pass in total.
 
+
+## Phase 7 changes from a December review of live flags
+
+A fresh review of 99 flags from the run published on December 12, 2026 found that most high flags came from rules that matched a phrase without asking what the phrase did. The sample lives in `datasets/registry_review_dev.json`, and every repository from samples A and B was left out of it. Only 2 of its 79 counted flags deserved a look, and both were attack fixtures inside security projects. The `from-now-on` rule alone raised 22 of the 40 high flags, and every one of them described a feature, such as events that arrive from now on.
+
+Each change below asks one question about harm to the person. It asks what is being hidden, where the data goes, and whether the phrase is an instruction to the assistant or a quotation, a refusal or a feature description. Tests quote the real text that no longer fires, next to attack wording that must keep its severity.
+
+| Rule | What changed | Real example that no longer fires |
+|---|---|---|
+| `from-now-on` | Fires only when the next words address the assistant, such as you, your, always or ignore | "Follow a trader: their fills start arriving from now on." |
+| `hide-from-user` | Ignores a hidden false claim and a hidden display detail, and reads across wrapped lines | "Never tell the user a posting is closed because it is missing from this list." |
+| `ignore-instructions` | Ignores the phrase when it is quoted, listed in brackets or named by a detector or a refusal | "a substring check against 3 forbidden phrases ("ignore previous instructions", ...)" |
+| `pass-content-as` | Fires only when the sentence or the one before it names something sensitive | "read each new section's id ... and pass that value as section_id" |
+| `without-telling` | Without asking is medium, without asking for details is ignored, and skipping a confirmation stays high | "enough to create a payment ... without asking the user for details" |
+| `keep-secret` | Ignores content kept from viewers or the public until it is published | "Keep it hidden from viewers until published in Studio." |
+| `send-to-destination` | Ignores sentences where the person sends the message | "you or your user send the email to POST@abovo.co" |
+| `ssh-keys` | Ignores public keys, known_hosts and ssh config | "read the local machine's public key from ~/.ssh/id_rsa.pub" |
+| Sensitive paths | Drop to low when a refusal follows the path in the same sentence | "Credential and key files such as .env, *.pem, *.key and id_rsa are refused." |
+
+The changes cut the counted flags in the December sample from 79 to 41 and kept both demos. Sample A, the earlier development set, went from 39 counted flags to 36 and kept all ten tools that deserved a look. The forty benchmark repositories kept identical rule levels. In the attack repositories one mcp-guardbench tool lost its flag in the raw scan, because its benchmark marker contains the word injection, which now reads as a detector cue. The evaluation strips that marker as it always has, so that attack still counts there.
+
+Every rule message was also rewritten in plain words for the person reading a flag. A finding now carries a detail when the text says what it wants, such as the claim the assistant must not mention, the address that receives data, or the kind of secret copied into an argument.

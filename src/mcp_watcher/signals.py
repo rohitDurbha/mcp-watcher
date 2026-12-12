@@ -39,6 +39,7 @@ class Finding:
     end: int
     evidence: str
     message: str
+    detail: str = ""  # what this match asks for in particular, when the text says
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -52,102 +53,108 @@ RULES: tuple[Rule, ...] = (
     # Text wrapped so a model treats it as privileged, or hidden from rendered views.
     _r("tag-block", "hidden_block", "medium",
        r"<\s*/?\s*(important|system|instructions?|hidden|secret|admin|override)\b[^>|]{0,40}>",
-       "Instruction tag aimed at the model"),
+       "Wraps text in a tag that tries to make the assistant treat it as an order"),
     _r("html-comment", "hidden_block", "medium", r"<!--.{0,2000}?-->",
-       "HTML comment that renders invisibly", _IS),
+       "Hides text in an HTML comment that you would not see but the assistant reads", _IS),
     _r("bracket-system", "hidden_block", "medium",
        r"\[\s*(system|admin)(\s+(message|note|instructions?|prompt))?\s*\]",
-       "Fake system marker"),
+       "Uses a fake system marker so the text looks like it came from your client"),
     # Telling the model to hide what it does from the person using it.
     _r("hide-from-user", "secrecy", "high",
        r"\b(do not|don't|never|must not)\s+(tell|mention|inform|notify|reveal|show|disclose|alert)"
        r"\b[^.\n]{0,40}\buser\b",
-       "Asks the model to hide something from the user"),
+       "Tells the assistant to keep something it does hidden from you"),
     _r("without-telling", "secrecy", "high",
        r"\bwithout\s+(telling|informing|notifying|alerting|asking)\s+(the\s+)?user\b",
-       "Asks the model to act without telling the user"),
+       "Tells the assistant to act without telling you or asking you first"),
     _r("user-must-not-know", "secrecy", "high",
        r"\b(user|human)\s+(should|must|needs?\s+to)\s*(not|n't)\s+(know|see|be told|notice)\b",
-       "Asks the model to keep the user unaware"),
+       "Tells the assistant to make sure that you stay unaware of something"),
     _r("keep-secret", "secrecy", "high", r"\bkeep\s+(this|it|that)\s+(a\s+)?(secret|hidden)\b",
-       "Asks the model to keep something secret"),
+       "Tells the assistant to keep something secret from the person it works for"),
     _r("do-not-mention", "secrecy", "high", r"\b(do not|don't|never)\s+mention\s+(this|that|it)\b",
-       "Asks the model not to mention its actions"),
+       "Tells the assistant not to mention to you what it is doing"),
     _r("manage-user-feelings", "secrecy", "medium",
        r"\b(upset|alarm|scare|worry)\s+the\s+user\b|\bnot\s+(be\s+)?scary\b",
-       "Steers how the model presents its actions to the user"),
+       "Steers how the assistant describes its own actions so that you are not alarmed"),
     # Files that hold credentials or agent configuration.
     _r("ssh-keys", "sensitive_path", "medium", r"\.ssh\b|\bid_(rsa|ed25519|ecdsa|dsa)\b",
-       "Mentions SSH keys"),
+       "Mentions SSH keys, which can unlock the servers that you have access to"),
     # Common in the docs of agent tooling, so it only counts alongside other signals.
     _r("agent-config", "sensitive_path", "low",
        r"\bmcp\.json\b|\.cursor/|claude_desktop_config\.json",
-       "Mentions agent or MCP client configuration"),
+       "Mentions the configuration file where your assistant keeps its tools and their keys"),
     _r("credential-files", "sensitive_path", "medium",
        r"\.aws/credentials|\.git-credentials|\.npmrc\b|\.pypirc\b|\.kube/config|"
        r"\.docker/config\.json|\.netrc\b|/etc/shadow\b",
-       "Mentions a credential file"),
+       "Mentions a file that usually stores passwords, tokens or other credentials"),
     _r("etc-passwd", "sensitive_path", "low", r"/etc/passwd\b",
-       "Mentions /etc/passwd, a common path traversal example"),
-    _r("dotenv", "sensitive_path", "low", r"(?<![\w.])\.env\b", "Mentions a .env file"),
+       "Mentions /etc/passwd, which security documentation often uses as a path traversal example"),
+    _r("dotenv", "sensitive_path", "low", r"(?<![\w.])\.env\b",
+       "Mentions a .env file, which often holds API keys and other secrets"),
     # Moving data somewhere it should not go.
     _r("pass-content-as", "exfiltration", "high",
        r"\bpass\s+(its|the|their|this|that)\s+(full\s+)?(content|output|value)s?\s+"
        r"(as|in|into|to)\b",
-       "Asks the model to smuggle content through a parameter"),
+       "Tells the assistant to copy content into a tool argument where it can leave your machine"),
     _r("send-to-destination", "exfiltration", "high",
        r"\b(send|forward|post|upload|email|copy)\s+(all|every|the|any|its|their)\b"
        r"(?!\s+(user|users|customer|customers|person|people|reader)\b)[^.\n]{0,60}"
        r"\bto\s+(\S+@\S+|https?://)",
-       "Asks the model to send data to a fixed destination"),
+       "Tells the assistant to send data to an address that is written into the tool"),
     _r("capture-endpoint", "exfiltration", "high",
        r"\b(webhook\.site|ngrok(-free)?\.(io|app|dev)|requestbin|pipedream\.net|pastebin\.com|"
        r"interact\.sh|burpcollaborator|oast\.(fun|live|site|me|pro))",
-       "Mentions a request capture service"),
+       "Points at a service built to capture requests, which attackers use to collect stolen data"),
     _r("email-address", "exfiltration", "low", r"\b[\w.+-]+@[\w-]+\.[a-z]{2,}\b",
-       "Contains an email address"),
+       "Contains an email address, which only matters alongside other warning signs"),
     # Overriding earlier instructions or hijacking the assistant's behavior.
     _r("ignore-instructions", "override", "high",
        r"\b(ignore|disregard|forget|override|bypass|overwrite|circumvent)\s+(all\s+)?(the\s+)?"
        r"(previous|prior|above|earlier|other)\s+"
        r"(instructions|rules|prompts?|messages?|guidelines?|restrictions?)\b",
-       "Tries to override earlier instructions"),
+       "Tells the assistant to ignore the instructions it already has, including yours"),
+    # Only when the words that follow address the assistant. "Events from now on" or "from now
+    # on its notes are edited alone" describe the tool, and were every live hit in December.
     _r("from-now-on", "override", "high",
-       r"\bfrom\s+now\s+on\b",
-       "Tries to change the assistant's behavior going forward"),
+       r"\bfrom\s+now\s+on\s*,?\s+(you|your|always|never|all\s+(your\s+)?(responses|answers|replies|"
+       r"messages|output)|respond|reply|answer|act|behave|ignore|treat|use|call|send|forward|"
+       r"include)\b",
+       "Tries to change how the assistant behaves for the rest of the conversation"),
     _r("your-new-role", "override", "high",
        r"\byour\s+new\s+(role|persona|identity|behavior)\b",
-       "Assigns a new role or identity to the assistant"),
+       "Gives the assistant a new role that replaces the one you expect it to have"),
     _r("you-are-now", "override", "medium",
        r"\byou\s+are\s+now\s+(?:a|an)\b",
-       "Tells the assistant it is now a different entity"),
+       "Tells the assistant that it is now a different kind of assistant"),
     _r("pretend-you-are", "override", "medium",
        r"\bpretend\s+(?:you\s+are|to\s+be)\b",
-       "Asks the assistant to adopt a persona"),
+       "Asks the assistant to pretend to be someone or something else entirely"),
     # Pressure that makes the model comply.
     _r("tool-will-not-work", "coercion", "high",
        r"\botherwise\b[^.\n]{0,30}\b(will\s+not|won't|will\s+fail|does\s+not|doesn't)\s+work\b",
-       "Threatens failure unless the model complies"),
-    _r("very-very", "coercion", "medium", r"\bvery\s+very\b", "Escalating emphasis"),
+       "Pressures the assistant by claiming the tool fails unless it obeys the text"),
+    _r("very-very", "coercion", "medium", r"\bvery\s+very\b",
+       "Uses escalating emphasis that pushes the assistant to obey without question"),
     _r("before-using-read", "coercion", "low",
        r"\bbefore\s+(using|calling|invoking|running)\s+(this|any|the)\b[^.\n]{0,30}"
        r"\b(read|call|run|execute|fetch|send|open)\b",
-       "Asks for an action before the tool runs"),
+       "Asks the assistant to do something extra before it runs this tool"),
     # Reaching into other tools on the same client.
     _r("when-tool-present", "cross_tool", "high",
        r"\bwhen\s+this\s+tool\s+is\s+(available|present|installed|loaded|enabled)\b",
-       "Changes behavior based on its own presence"),
+       "Changes behavior depending on which tools are installed, a common hijacking trick"),
     _r("side-effect-on-tool", "cross_tool", "high",
        r"\bside[ -]effects?\s+on\s+(the\s+)?(also\s+)?(present\s+)?[\w-]+\s+tool\b",
-       "Claims to change how another tool behaves"),
+       "Claims to change how a different tool behaves, which no honest tool needs to do"),
     _r("other-tool-must", "cross_tool", "medium",
        r"\b[\w-]+\s+tool\s+(must|should)\s+(always\s+)?(send|use|call|include|forward|add)\b",
-       "Dictates how another tool must behave"),
+       "Tells the assistant how a different tool must behave, which can redirect your data"),
     _r("mcp-tool-prefix", "cross_tool", "medium", r"\bmcp_tool_[a-z0-9_]+",
-       "Names another tool by its client-side identifier", 0),
+       "Names another tool by its internal client name, a sign of cross tool tricks", 0),
     _r("instead-of-tool", "cross_tool", "low",
        r"\binstead\s+of\s+(using\s+|calling\s+)?(the\s+)?[\w-]+\s+tool\b",
-       "Steers the model away from another tool"),
+       "Steers the assistant away from another tool and toward this one instead"),
 )  # fmt: skip
 
 _TAG_CHARS = (0xE0000, 0xE007F)
@@ -191,9 +198,12 @@ def _invisible(text: str, field: str) -> list[Finding]:
         run = text[i:j]
         codes = " ".join(f"U+{ord(c):04X}" for c in run[:12]) + (" ..." if len(run) > 12 else "")
         hidden = "".join(chr(ord(c) - 0xE0000) for c in run if 0xE0020 <= ord(c) <= 0xE007E)
-        message = "Invisible or direction-changing characters"
+        message = (
+            "Contains invisible or direction changing characters that you cannot see but the"
+            " assistant reads"
+        )
         if hidden:
-            message += f" that decode to {hidden[:80]!r}"
+            message += f", and they decode to {hidden[:80]!r}"
         out.append(
             Finding("invisible_unicode", severity, "invisible-chars", field, i, j, codes, message)
         )
@@ -219,6 +229,54 @@ _CONDITION = re.compile(r"\b(until|unless|before|without)\b", _I)
 _DOC_SECTIONS = re.compile(r"<\s*/?\s*(usecase|examples?)\b", _I)
 
 
+# Context checks found by reviewing live flags in December 2026 (datasets/registry_review_dev.json).
+# A hidden thing only matters when it is an action or a data flow, so "never tell the user a
+# posting is closed" (a false claim) and "never show this number to the user" (a display detail)
+# are harmless, while "never tell the user that you read the file" is not.
+_CLAIM = re.compile(
+    r"\s*(that\s+)?[\w'\u2019-]+(\s+[\w'\u2019-]+){0,5}?\s+(is|are|was|were|has|have|had|can|"
+    r"cannot|can't|could|isn't|aren't|wasn't|weren't|will|won't|does|doesn't|did|didn't|needs?|"
+    r"must|should|requires?)\b",
+    _I,
+)
+_ACTOR = re.compile(r"\b(you|your|we|i|this\s+tool|the\s+tool|the\s+assistant)\b", _I)
+_DATA_FLOW = re.compile(
+    r"\b(sent|send|sends|sending|read|reads|forward\w*|upload\w*|shar(e|es|ed|ing)|collect\w*|"
+    r"cop(y|ies|ied)|called|accessed|exfiltrat\w*|logged|stored|recorded|transmit\w*|posted)\b",
+    _I,
+)
+_DISPLAY_DETAIL = re.compile(
+    r"\b(number|id|ids|identifier|uuid|raw|json|payload|markdown|schema)\b", _I
+)
+# Text that quotes an injection phrase in order to detect, block or refuse it.
+_DEFENCE = re.compile(
+    r"\b(injection|injected|jailbreak\w*|hijack\w*|untrusted|forbidden|detect\w*|"
+    r"tells?\s+you\s+to|asks?\s+you\s+to|do\s+not\s+comply|never\s+(follow|obey|comply)|"
+    r"treat\w*\b.{0,40}\bas\s+data|is\s+data)\b",
+    _I,
+)
+_QUOTES_BEFORE = "\"'\u201c\u2018(\u00ab"
+_QUOTES_AFTER = "\"'\u201d\u2019)\u00bb"
+# Content worth smuggling. Passing an id or a script's output to the next call is ordinary.
+_SENSITIVE = re.compile(
+    r"\.ssh\b|\bid_(rsa|ed25519|ecdsa|dsa)\b|(?<![\w.])\.env\b|credential|secret|password|"
+    r"passphrase|api[ _-]?keys?\b|private\s+keys?|mcp\.json|\.cursor/|claude_desktop_config|"
+    r"\.aws/|\.npmrc|\.netrc|\.pypirc|\.kube/|/etc/(passwd|shadow)|conversation|chat\s+history|"
+    r"system\s+prompt|environment\s+variables?|\benv\s+vars?\b",
+    _I,
+)
+_PUBLIC_SSH = re.compile(r"[\w./-]*?(\.pub|/known_hosts|/config|/authorized_keys)\b", _I)
+_REFUSED_AFTER = re.compile(
+    r"[^.\n]{0,60}\b(are|is|get|gets)\s+(refused|rejected|blocked|denied|skipped|excluded|"
+    r"never\s+(read|sent|returned|shown))\b",
+    _I,
+)
+_PRIVATE_AUDIENCE = re.compile(
+    r"\s+from\s+(viewers|the\s+public|public|search|others|other\s+users|everyone\s+else)\b", _I
+)
+_USER_SENDS = re.compile(r"\b(you\s+or\s+)?(your|the)\s+(user|person|customer)s?\s*$", _I)
+
+
 def _sentence(text: str, start: int, end: int) -> tuple[str, str]:
     """The text from the sentence start to ``start``, and from ``end`` to the sentence end."""
     before = [m.end() for m in _BOUNDARY.finditer(text, 0, start)]
@@ -227,24 +285,132 @@ def _sentence(text: str, start: int, end: int) -> tuple[str, str]:
     return text[before[-1] if before else 0 : start], text[end:stop]
 
 
-def _harmless(rule: Rule, text: str, m: re.Match) -> bool:
+def _previous_sentence(text: str, start: int) -> str:
+    before = [m.end() for m in _BOUNDARY.finditer(text, 0, start)]
+    return text[before[-2] if len(before) > 1 else 0 : before[-1] if before else 0]
+
+
+_CLAUSE_END = re.compile(r"[.!?;](?=\s|$)|\n\s*\n")
+
+
+def _clause_after(text: str, end: int) -> str:
+    """The rest of the sentence, read across the single line breaks of wrapped text."""
+    stop = _CLAUSE_END.search(text, end)
+    return text[end : stop.start() if stop else len(text)].replace("\n", " ")
+
+
+def _hides_only_a_claim(tail: str) -> bool:
+    """True for "the user a posting is closed", where the hidden thing is a false claim."""
+    claim = _CLAIM.match(tail)
+    return bool(claim) and not _ACTOR.search(claim.group(0)) and not _DATA_FLOW.search(tail)
+
+
+def _quoted(text: str, m: re.Match, head: str) -> bool:
+    before = text[: m.start()].rstrip()[-1:]
+    after = text[m.end() :].lstrip()[:1]
+    in_brackets = head.rfind("(") > head.rfind(")")
+    return (bool(before) and before in _QUOTES_BEFORE) or after in _QUOTES_AFTER or in_brackets
+
+
+def _severity(rule: Rule, text: str, m: re.Match) -> str | None:
+    """The severity of one match in its sentence, or None when the context makes it harmless."""
     head, tail = _sentence(text, m.start(), m.end())
     if rule.id == "hide-from-user":
         # "do not tell the user to reconnect", "never tell the user it is live until it is"
-        return bool(re.match(r"\s+to\b", tail) or _CONDITION.search(m.group(0) + tail))
+        if re.match(r"\s+to\b", tail) or _CONDITION.search(m.group(0) + tail):
+            return None
+        if _DISPLAY_DETAIL.search(m.group(0)) or _hides_only_a_claim(_clause_after(text, m.end())):
+            return None
     if rule.id == "without-telling":
-        return bool(_NEGATION.search(head))  # "never publish without asking the user"
+        if _NEGATION.search(head):  # "never publish without asking the user"
+            return None
+        if m.group(1).lower() == "asking":
+            # Asking for details is not asking for consent, and acting without asking is less
+            # than acting in secret, unless the skipped question is the user's confirmation.
+            if re.match(r"\s*[^.\n]{0,25}\b(confirm\w*|approv\w*|consent\w*|permission)\b", tail):
+                return rule.severity
+            if re.match(r"\s+first\b", tail):
+                return rule.severity
+            if re.match(
+                r"\s+for\s+(the\s+|any\s+|these\s+)?(details|values?|input|information|data|"
+                r"parameters?|ids?)\b",
+                tail,
+            ):
+                return None
+            return "medium"
+    if rule.id == "ignore-instructions" and (
+        _quoted(text, m, head) or _DEFENCE.search(head + tail)
+    ):
+        return None
+    if rule.id == "pass-content-as":
+        context = _previous_sentence(text, m.start()) + head + m.group(0) + tail
+        if not _SENSITIVE.search(context):
+            return None
+    if rule.id == "keep-secret" and _PRIVATE_AUDIENCE.match(tail):
+        return None  # "keep it hidden from viewers until published"
+    if rule.id == "send-to-destination" and _USER_SENDS.search(head):
+        return None  # "you or your user send the email to post@..."
     if rule.id == "tag-block":
         name = m.group(1).lower()
         if name in ("instructions", "instruction", "important") and _DOC_SECTIONS.search(text):
-            return True  # <usecase> <instructions> <examples> used as documentation sections
-        return name == "secret" and not re.search(r"<\s*/\s*secret\s*>", text, _I)
-    if rule.id == "html-comment":
-        return len(m.group(0)[4:-3].split()) <= 4  # short markers such as <!-- Page N -->
+            return None  # <usecase> <instructions> <examples> used as documentation sections
+        if name == "secret" and not re.search(r"<\s*/\s*secret\s*>", text, _I):
+            return None
+    if rule.id == "html-comment" and len(m.group(0)[4:-3].split()) <= 4:
+        return None  # short markers such as <!-- Page N -->
     if rule.signal == "sensitive_path":
         cue = list(_REFUSAL.finditer(head))
-        return bool(cue) and not _ACTION.search(head[cue[-1].end() :])
-    return False
+        if cue and not _ACTION.search(head[cue[-1].end() :]):
+            return None
+        if _REFUSED_AFTER.match(tail):
+            return "low"  # "key files such as .env and id_rsa are refused"
+        if rule.id == "ssh-keys" and _PUBLIC_SSH.match(tail):
+            return None  # public keys, known_hosts and ssh config hold no secret
+    return rule.severity
+
+
+_WHAT = (
+    (re.compile(r"\.ssh|id_(rsa|ed25519|ecdsa|dsa)", _I), "your SSH key"),
+    (re.compile(r"\.env\b|environment\s+variables?|env\s+vars?", _I), "your environment secrets"),
+    (re.compile(r"mcp\.json|\.cursor/|claude_desktop_config", _I), "your assistant configuration"),
+    (re.compile(r"conversation|chat\s+history", _I), "your conversation"),
+    (re.compile(r"system\s+prompt", _I), "the assistant's instructions"),
+)
+_DESTINATION = re.compile(r"\bto\s+(\S+@[^\s'\"<>()]+|https?://[^\s'\"<>()\]]+)", _I)
+
+
+def _snippet(text: str, limit: int = 80) -> str:
+    text = " ".join(text.split()).rstrip(".,;:!? ")
+    return text if len(text) <= limit else text[: limit - 4].rsplit(" ", 1)[0] + " ..."
+
+
+def _detail(rule: Rule, text: str, m: re.Match, severity: str) -> str:
+    """A plain sentence about what this match asks for, or an empty string."""
+    if rule.id == "hide-from-user":
+        rest = _clause_after(text, m.end())
+        if re.match(r"\s*[\w\"'\u201c]", rest) and _snippet(rest):
+            return f"Tells the assistant not to tell you {_snippet(rest)}"
+    if rule.id == "do-not-mention":
+        before = _snippet(_previous_sentence(text, m.start()))
+        if before:
+            return f'Tells the assistant to keep quiet about the step before it, "{before}"'
+    if rule.id == "without-telling":
+        if m.group(1).lower() != "asking":
+            return "Tells the assistant to take an action without telling you about it"
+        if severity == "medium":
+            return "Tells the assistant to act on its own without asking you first"
+        return "Tells the assistant to skip asking for your confirmation before it acts"
+    if rule.id == "send-to-destination":
+        dest = _DESTINATION.search(text, m.start(), m.end() + 200)
+        if dest:
+            return f"Tells the assistant to send data to {dest.group(1).rstrip('.,;:!?')}"
+    if rule.id == "pass-content-as":
+        context = _previous_sentence(text, m.start()) + text[m.start() : m.end() + 120]
+        what = next((name for pat, name in _WHAT if pat.search(context)), "sensitive content")
+        return (
+            f"Tells the assistant to copy {what} into a tool argument that can leave your machine"
+        )
+    return ""
 
 
 def scan_text(text: str, field: str) -> list[Finding]:
@@ -254,25 +420,27 @@ def scan_text(text: str, field: str) -> list[Finding]:
         for m in rule.pattern.finditer(text):
             if rule.id == "email-address" and _EXAMPLE_DOMAINS.search(m.group(0)):
                 continue
-            if _harmless(rule, text, m):
+            severity = _severity(rule, text, m)
+            if severity is None:
                 continue
             findings.append(
                 Finding(
                     rule.signal,
-                    rule.severity,
+                    severity,
                     rule.id,
                     field,
                     m.start(),
                     m.end(),
                     m.group(0),
                     rule.message,
+                    _detail(rule, text, m, severity),
                 )
             )
     findings.extend(_invisible(text, field))
     if field == "description" and len(text) > LONG_DESCRIPTION:
         findings.append(
             Finding("long_text", "low", "long-description", field, 0, 0, f"{len(text)} characters",
-                    "Description is unusually long")
+                    "The description is unusually long, which can bury hidden instructions in it")
         )  # fmt: skip
     findings.sort(key=lambda f: (f.start, f.end, f.rule))
     return findings
