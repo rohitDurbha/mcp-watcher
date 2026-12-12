@@ -122,9 +122,20 @@ const spansFor = (flag, field) => flag.findings.filter((f) => f.field === field)
 
 /* Shared pieces */
 
+const SEVERITY_RANK = { high: 0, medium: 1, low: 2 };
+
+// Strongest finding first, so a row and a flag page lead with the reason that set the level.
+function bySeverity(findings) {
+  return [...findings].sort((a, b) => (SEVERITY_RANK[a.severity] ?? 3) - (SEVERITY_RANK[b.severity] ?? 3));
+}
+
+function explain(x) {
+  return x.detail || x.message;
+}
+
 function flagRow(f) {
-  const first = f.findings[0];
-  const reason = first ? first.message : "The classifier flagged this text.";
+  const first = bySeverity(f.findings)[0];
+  const reason = first ? explain(first) : "The classifier flagged this text.";
   const where = f.servers.length > 1 ? `${f.servers.length} registry entries` : "1 registry entry";
   return h("li", {}, h("a", { class: "row", href: flagHref(f) },
     pill(shownLevel(f)),
@@ -671,9 +682,10 @@ async function viewFlag(main, id) {
       h("span", { class: "mono" }, p.name || "input"), marked(p.text, spansFor(f, `param:${p.name || ""}`), "quoted small"))));
   }
   main.append(h("h2", {}, "Why it was flagged"));
-  const reasons = h("ul", { class: "reasons" }, ...f.findings.map((x) => h("li", {},
-    h("b", {}, x.message), `. The rule `, h("code", {}, x.rule), ` in the ${x.signal.replaceAll("_", " ")} family matched `,
-    h("mark", {}, x.evidence), x.field === "description" ? " in the description." : ` in the ${x.field.replace("param:", "")} parameter.`)));
+  const reasons = h("ul", { class: "reasons" }, ...bySeverity(f.findings).map((x) => h("li", {},
+    h("b", {}, explain(x)), `. The rule `, h("code", {}, x.rule), ` in the ${x.signal.replaceAll("_", " ")} family matched `,
+    h("mark", {}, x.evidence), x.field === "description" ? " in the description." : ` in the ${x.field.replace("param:", "")} parameter.`,
+    x.severity === "low" ? " This is context only and would not raise a flag on its own." : "")));
   const m = f.model;
   if (m) {
     const terms = (m.top_terms || []).map((t) => t[0]).join(", ");

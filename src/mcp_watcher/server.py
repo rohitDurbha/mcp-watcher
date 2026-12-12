@@ -24,6 +24,7 @@ CACHE_SECONDS = 3600
 RETRY_SECONDS = 300
 LEVELS = ("none", "low", "watch", "medium", "high")
 COUNTED = ("medium", "high")
+SEVERITY_ORDER = {"high": 0, "medium": 1, "low": 2}
 DESCRIPTION_LIMIT = 600
 NOTE = (
     "Levels are automated risk signals from reading tool descriptions. They are not a "
@@ -147,8 +148,13 @@ def flag_view(flag: dict) -> dict:
         "source_url": flag["source_url"],
         "description": description,
         "evidence": [
-            {k: f.get(k) for k in ("rule", "signal", "severity", "message", "evidence", "field")}
-            for f in flag.get("findings", [])
+            {
+                k: f.get(k)
+                for k in ("rule", "signal", "severity", "message", "detail", "evidence", "field")
+            }
+            for f in sorted(
+                flag.get("findings", []), key=lambda f: SEVERITY_ORDER.get(f.get("severity"), 3)
+            )
         ],
         "model_score": (flag.get("model") or {}).get("score"),
         "servers": len(flag.get("servers", [])),
