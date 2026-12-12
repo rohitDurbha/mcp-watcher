@@ -148,6 +148,42 @@ def test_data_is_cached_until_the_ttl_passes(tmp_path):
     assert data.summary()["generated_at"] == "two"
 
 
+def test_data_keeps_the_last_good_copy_when_a_refresh_fails(tmp_path):
+    summary = tmp_path / "summary.json"
+    summary.write_text('{"generated_at": "one"}')
+    now = [0.0]
+    data = Data(str(tmp_path), ttl=10, retry=3, clock=lambda: now[0])
+    assert data.summary()["generated_at"] == "one"
+    summary.write_text("{not json")
+    now[0] = 11
+    assert data.summary()["generated_at"] == "one"
+    summary.write_text('{"generated_at": "two"}')
+    now[0] = 13
+    assert data.summary()["generated_at"] == "one"
+    now[0] = 15
+    assert data.summary()["generated_at"] == "two"
+
+
+def test_data_reports_a_tool_error_when_nothing_could_be_read(tmp_path):
+    data = Data(str(tmp_path / "missing"))
+    with pytest.raises(ToolError, match=r"summary\.json"):
+        data.summary()
+    with pytest.raises(ToolError, match=r"servers\.json"):
+        check_server(data, "io.github.acme/weather")
+
+
+def test_data_builds_the_server_rows_once_per_download(tmp_path):
+    (tmp_path / "servers.json").write_text('{"columns": ["name"], "rows": [["a"], ["b"]]}')
+    now = [0.0]
+    data = Data(str(tmp_path), ttl=10, clock=lambda: now[0])
+    first = data.servers()
+    assert first == [{"name": "a"}, {"name": "b"}]
+    assert data.servers() is first
+    (tmp_path / "servers.json").write_text('{"columns": ["name"], "rows": [["c"]]}')
+    now[0] = 11
+    assert data.servers() == [{"name": "c"}]
+
+
 def test_normalize_repo():
     assert normalize_repo("HTTPS://GitHub.com/A/B.git/") == "github.com/a/b"
 

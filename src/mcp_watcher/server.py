@@ -21,6 +21,7 @@ from mcp.types import ToolAnnotations
 
 DEFAULT_DATA = "https://rohitdurbha.github.io/mcp-watcher/data"
 CACHE_SECONDS = 3600
+RETRY_SECONDS = 300
 LEVELS = ("none", "low", "watch", "medium", "high")
 COUNTED = ("medium", "high")
 DESCRIPTION_LIMIT = 600
@@ -32,19 +33,26 @@ NOTE = (
 
 
 class Data:
-    """The site's JSON files, from a URL or a local folder, cached for an hour."""
+    """The site's JSON files, from a URL or a local folder, cached for an hour.
+
+    When a refresh fails, the last copy that was read keeps answering and the next attempt
+    waits for `retry` seconds, so a short outage of the site does not break every lookup.
+    """
 
     def __init__(
         self,
         source: str,
         *,
         ttl: float = CACHE_SECONDS,
+        retry: float = RETRY_SECONDS,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self.source = source.rstrip("/")
         self.ttl = ttl
+        self.retry = retry
         self.clock = clock
         self._cache: dict[str, tuple[float, Any]] = {}
+        self._servers: tuple[Any, list[dict]] | None = None
 
     def _read(self, name: str) -> Any:
         if self.source.startswith(("http://", "https://")):
@@ -56,14 +64,26 @@ class Data:
     def get(self, name: str) -> Any:
         now = self.clock()
         hit = self._cache.get(name)
-        if hit is None or now - hit[0] > self.ttl:
-            hit = (now, self._read(name))
-            self._cache[name] = hit
-        return hit[1]
+        if hit is not None and now <= hit[0]:
+            return hit[1]
+        try:
+            value = self._read(name)
+        except (httpx.HTTPError, OSError, ValueError) as exc:
+            if hit is None:
+                raise ToolError(
+                    f"The published scan data could not be read ({name}.json): {exc}"
+                ) from exc
+            self._cache[name] = (now + self.retry, hit[1])
+            return hit[1]
+        self._cache[name] = (now + self.ttl, value)
+        return value
 
     def servers(self) -> list[dict]:
         table = self.get("servers")
-        return [dict(zip(table["columns"], row, strict=True)) for row in table["rows"]]
+        if self._servers is None or self._servers[0] is not table:
+            rows = [dict(zip(table["columns"], row, strict=True)) for row in table["rows"]]
+            self._servers = (table, rows)
+        return self._servers[1]
 
     def flags(self) -> list[dict]:
         return self.get("flags")
