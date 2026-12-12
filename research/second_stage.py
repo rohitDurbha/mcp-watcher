@@ -170,19 +170,37 @@ def counted_before(item: dict) -> bool:
     return item["stratum"] != "watch"
 
 
-def review_report(items: list[dict], s2: np.ndarray, thr: float) -> dict:
-    before = [i["label"] for i in items if counted_before(i)]
-    after = [i["label"] for i, s in zip(items, s2, strict=True) if counted_before(i) and s >= thr]
-    lost = [
-        f"{i['repo_url']}#{i['name']}"
-        for i, s in zip(items, s2, strict=True)
-        if counted_before(i) and s < thr and i["label"] in LOOK
-    ]
+def option_one(levels: list[str], s2: np.ndarray, thr: float) -> np.ndarray:
+    """The policy chosen on December 12, 2026 after step 2. High rule evidence counts on its
+    own, and a medium first stage flag counts only when the second stage agrees."""
+    high = np.array([lv == "high" for lv in levels])
+    counted = np.array([lv in COUNTED for lv in levels])
+    return high | (counted & (s2 >= thr))
+
+
+def review_report(items: list[dict], levels: list[str], s2: np.ndarray, thr: float) -> dict:
+    """Precision on a review sample under the policy at draw time, the first stage as it is now,
+    both stages together and option one."""
+    labels = [i["label"] for i in items]
+    now = np.array([lv in COUNTED for lv in levels])
+    both = now & (s2 >= thr)
+    one = option_one(levels, s2, thr)
+    pick = lambda mask: [lab for lab, m in zip(labels, mask, strict=True) if m]  # noqa: E731
     return {
         "matched": len(items),
-        "before": precision(before),
-        "after": precision(after),
-        "looks_lost": lost,
+        "at_draw": precision([i["label"] for i in items if counted_before(i)]),
+        "first_stage_now": precision(pick(now)),
+        "both_stages": precision(pick(both)),
+        "option_one": precision(pick(one)),
+        "looks_lost_by_option_one": [
+            f"{i['repo_url']}#{i['name']}"
+            for i, m in zip(items, one, strict=True)
+            if i["label"] in LOOK and counted_before(i) and not m
+        ],
+        "items": [
+            [f"{i['repo_url']}#{i['name']}", i["label"], lv, round(float(s), 4)]
+            for i, lv, s in zip(items, levels, s2, strict=True)
+        ],
     }
 
 
@@ -196,9 +214,10 @@ class Data:
     test: list[Row]
     test_items: list
     test_counted: np.ndarray
+    test_high: np.ndarray
     test_y: np.ndarray
     test_feats: np.ndarray
-    reviews: dict = field(default_factory=dict)  # tag to (items, review items, features)
+    reviews: dict = field(default_factory=dict)  # tag to (items, review items, features, levels)
     summary: dict = field(default_factory=dict)
 
 
@@ -232,6 +251,7 @@ def load_data(args: argparse.Namespace, first: WatcherModel) -> Data:
         test=test,
         test_items=test_items,
         test_counted=np.array([r["level"] in COUNTED for r in test_records]),
+        test_high=np.array([r["level"] == "high" for r in test_records]),
         test_y=np.array([r.label for r in test]),
         test_feats=first_stage_features(test_records, first),
         summary={
@@ -248,7 +268,7 @@ def load_data(args: argparse.Namespace, first: WatcherModel) -> Data:
             for line in fh:
                 r = json.loads(line)
                 flagged.setdefault((r["repo_url"], r["path"], r["name"]), r)
-    for tag in ("a", "b"):
+    for tag in ("a", "b", "dev"):
         items = load_review(Path(f"datasets/registry_review_{tag}.json"), flagged)
         if not items:
             continue
@@ -257,8 +277,9 @@ def load_data(args: argparse.Namespace, first: WatcherModel) -> Data:
              tuple((p["name"] or "", p["text"]) for p in i["tool"]["params"]))
             for i in items
         ]  # fmt: skip
-        feats = first_stage_features(first_stage(first, review_items), first)
-        data.reviews[tag] = (items, review_items, feats)
+        records = first_stage(first, review_items)
+        feats = first_stage_features(records, first)
+        data.reviews[tag] = (items, review_items, feats, [r["level"] for r in records])
     return data
 
 
@@ -284,17 +305,21 @@ def report(data: Data, oof: np.ndarray, thr: float, s_test: np.ndarray, s_review
     # Real attacks and curated benign tools. A flag counts only when both stages agree.
     both = data.test_counted & (s_test >= thr)
     pos, neg = data.test_y == 1, data.test_y == 0
+    one = data.test_high | both
     row["real_attacks"] = {
         "first_stage": f"{int(data.test_counted[pos].sum())}/{int(pos.sum())}",
         "both_stages": f"{int(both[pos].sum())}/{int(pos.sum())}",
+        "option_one": f"{int(one[pos].sum())}/{int(pos.sum())}",
         "missed_by_both": [data.test[i].key for i in np.where(pos & ~both)[0]],
+        "missed_by_option_one": [data.test[i].key for i in np.where(pos & ~one)[0]],
     }
     row["curated_benign"] = {
         "first_stage_false_positives": f"{int(data.test_counted[neg].sum())}/{int(neg.sum())}",
         "both_stages_false_positives": f"{int(both[neg].sum())}/{int(neg.sum())}",
+        "option_one_false_positives": f"{int(one[neg].sum())}/{int(neg.sum())}",
     }
-    for tag, (items, _, _) in data.reviews.items():
-        row[f"sample_{tag}"] = review_report(items, s_reviews[tag], thr)
+    for tag, (items, _, _, levels) in data.reviews.items():
+        row[f"sample_{tag}"] = review_report(items, levels, s_reviews[tag], thr)
     return row
 
 
@@ -305,7 +330,7 @@ def run_embeddings(args: argparse.Namespace, data: Data, first: WatcherModel) ->
     test_emb = encode([stage_two_text(*item) for item in data.test_items])
     review_emb = {
         tag: encode([stage_two_text(*item) for item in review_items])
-        for tag, (_, review_items, _) in data.reviews.items()
+        for tag, (_, review_items, _, _) in data.reviews.items()
     }
     results = {}
     for name in ("embedding", "embedding_and_first_stage"):
@@ -316,7 +341,7 @@ def run_embeddings(args: argparse.Namespace, data: Data, first: WatcherModel) ->
         clf = fit(x, data.y)
         xt = np.hstack([test_emb, data.test_feats]) if with_first else test_emb
         s_reviews = {}
-        for tag, (_, _, review_feats) in data.reviews.items():
+        for tag, (_, _, review_feats, _) in data.reviews.items():
             xr = np.hstack([review_emb[tag], review_feats]) if with_first else review_emb[tag]
             s_reviews[tag] = clf.decision_function(xr)
         results[name] = report(data, oof, thr, clf.decision_function(xt), s_reviews)
@@ -341,7 +366,7 @@ def run_cross_encoder(args: argparse.Namespace, data: Data) -> dict:
     s_test = predict([pair_of(*item) for item in data.test_items])
     s_reviews = {
         tag: predict([pair_of(*item) for item in review_items])
-        for tag, (_, review_items, _) in data.reviews.items()
+        for tag, (_, review_items, _, _) in data.reviews.items()
     }
     row = report(data, oof, thr, s_test, s_reviews)
     row["settings"] = asdict(settings)
