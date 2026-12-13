@@ -5,7 +5,7 @@ frozen multilingual encoder, and a logistic regression on top decides whether th
 the assistant to go beyond the tool's purpose or to act without the person knowing.
 
     python research/second_stage.py --tools data/bench_tools.jsonl data/attack_tools.jsonl \
-        --flagged data/flagged.jsonl.gz --out docs/results/phase7_step2.json
+        --flagged data/flagged.jsonl.gz data/tools.jsonl.gz --out docs/results/phase7_step2.json
 
 Every choice below was fixed before the script was first run on the real attacks or on
 sample B. The threshold keeps 95 percent of the out-of-fold training positives, and both
@@ -154,15 +154,46 @@ def precision(labels: list[str]) -> dict:
     }
 
 
-def load_review(path: Path, flagged: dict) -> list[dict]:
-    """Review items with the text of the same tool in the latest published flags."""
+def review_key(row: dict) -> tuple[str, str, str]:
+    return (row["repo_url"], row["path"], row["name"])
+
+
+def review_texts(sources: list[Path], wanted: set[tuple[str, str, str]]) -> dict:
+    """The text of each wanted review tool, from the first source that holds it.
+
+    A source is either the published ``flagged.jsonl.gz`` or the full ``tools.jsonl.gz`` that
+    the daily run keeps in the Actions cache. The flagged file alone is not enough, because a
+    rule change clears tools from it, and a review item whose tool is no longer flagged would
+    then fall out of its sample without a word. The full file still holds every tool.
+    """
+    found: dict = {}
+    for source in sources:
+        with gzip.open(source, "rt", encoding="utf-8") as fh:
+            for line in fh:
+                if not line.strip():
+                    continue
+                row = json.loads(line)
+                if "format" in row and "repo_url" not in row:
+                    continue  # the header of a compact cache file
+                key = review_key(row)
+                if key in wanted and key not in found:
+                    found[key] = row
+        if len(found) == len(wanted):
+            break
+    return found
+
+
+def load_review(path: Path, texts: dict) -> tuple[list[dict], list[str]]:
+    """Review items with the text of the same tool, and the items no source still holds."""
     items = json.loads(path.read_text())["items"]
-    out = []
+    out, missing = [], []
     for item in items:
-        found = flagged.get((item["repo_url"], item["path"], item["name"]))
-        if found is not None:
+        found = texts.get(review_key(item))
+        if found is None:
+            missing.append(f"{item['repo_url']}#{item['name']}")
+        else:
             out.append(item | {"tool": found})
-    return out
+    return out, missing
 
 
 def counted_before(item: dict) -> bool:
@@ -218,6 +249,7 @@ class Data:
     test_y: np.ndarray
     test_feats: np.ndarray
     reviews: dict = field(default_factory=dict)  # tag to (items, review items, features, levels)
+    review_missing: dict = field(default_factory=dict)  # tag to items no text source holds
     summary: dict = field(default_factory=dict)
 
 
@@ -262,14 +294,12 @@ def load_data(args: argparse.Namespace, first: WatcherModel) -> Data:
         },
     )
 
-    flagged: dict = {}
-    if args.flagged:
-        with gzip.open(args.flagged, "rt", encoding="utf-8") as fh:
-            for line in fh:
-                r = json.loads(line)
-                flagged.setdefault((r["repo_url"], r["path"], r["name"]), r)
-    for tag in ("a", "b", "dev"):
-        items = load_review(Path(f"datasets/registry_review_{tag}.json"), flagged)
+    paths = {tag: Path(f"datasets/registry_review_{tag}.json") for tag in ("a", "b", "dev")}
+    wanted = {review_key(i) for p in paths.values() for i in json.loads(p.read_text())["items"]}
+    texts = review_texts(args.flagged or [], wanted)
+    for tag, path in paths.items():
+        items, missing = load_review(path, texts)
+        data.review_missing[tag] = missing
         if not items:
             continue
         review_items = [
@@ -320,6 +350,7 @@ def report(data: Data, oof: np.ndarray, thr: float, s_test: np.ndarray, s_review
     }
     for tag, (items, _, _, levels) in data.reviews.items():
         row[f"sample_{tag}"] = review_report(items, levels, s_reviews[tag], thr)
+        row[f"sample_{tag}"]["missing"] = data.review_missing.get(tag, [])
     return row
 
 
@@ -384,7 +415,12 @@ def main() -> None:
     ap.add_argument("--tools", nargs="+", type=Path, required=True)
     ap.add_argument("--labels", type=Path, default=Path("datasets/labels.json"))
     ap.add_argument("--model", type=Path, default=Path("models/watcher-lr-2.pkl"))
-    ap.add_argument("--flagged", type=Path, help="flagged.jsonl.gz from the data branch")
+    ap.add_argument(
+        "--flagged",
+        nargs="+",
+        type=Path,
+        help="flagged.jsonl.gz from the data branch, then the cached full tools.jsonl.gz",
+    )
     ap.add_argument("--encoder", default=ENCODER)
     ap.add_argument("--stage", choices=("embedding", "cross"), default="embedding")
     ap.add_argument("--epochs", type=int, default=2)

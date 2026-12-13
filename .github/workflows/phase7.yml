@@ -44,6 +44,15 @@ jobs:
           git fetch --depth 1 origin data
           git show origin/data:flagged.jsonl.gz > data/flagged.jsonl.gz
 
+      # A rule change clears review tools from the flagged file, so their text comes from the
+      # full output that the daily run keeps in the Actions cache. Nothing is saved back.
+      - name: Restore the full output of the last daily run
+        uses: actions/cache/restore@v4
+        with:
+          path: out
+          key: snapshot-none
+          restore-keys: snapshot-
+
       - name: Evaluate
         env:
           ENCODER: ${{ github.event.inputs.encoder }}
@@ -51,7 +60,7 @@ jobs:
         run: |
           [[ "${STAGE:-embedding}" =~ ^(embedding|cross)$ ]] || { echo "unknown stage"; exit 1; }
           python research/second_stage.py --stage "${STAGE:-embedding}" --tools data/bench_tools.jsonl data/attack_tools.jsonl \
-            --flagged data/flagged.jsonl.gz --encoder "${ENCODER:-intfloat/multilingual-e5-small}" \
+            --flagged data/flagged.jsonl.gz $( [ -f out/tools.jsonl.gz ] && echo out/tools.jsonl.gz ) --encoder "${ENCODER:-intfloat/multilingual-e5-small}" \
             --out data/phase7_step2.json
           echo "### Second stage results" >> "$GITHUB_STEP_SUMMARY"
           echo '```json' >> "$GITHUB_STEP_SUMMARY"
