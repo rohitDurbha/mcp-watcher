@@ -51,12 +51,12 @@
     },
     "sample_a": {
       "at_draw": {
-        "counted": 57,
+        "counted": 95,
         "deserved_a_look": 11,
-        "precision": 0.193,
+        "precision": 0.1158,
         "precision_95": [
-          0.1113,
-          0.3134
+          0.0659,
+          0.1955
         ]
       },
       "both_stages": {
@@ -79,70 +79,100 @@
       },
       "items": [
         [
+          "https://github.com/thiagojacoblannes/sns-portugal-mcp#emergency_stats",
+          "false_alarm",
+          "none",
+          -0.6411
+        ],
+        [
           "https://github.com/jnmetacode/shellward#fetch",
           "demo",
           "high",
-          0.5041
+          0.5016
         ],
         [
           "https://github.com/dkaleganov/mercury-multiorg-mcp#list_webhooks",
           "false_alarm",
           "high",
-          0.2231
+          0.2308
         ],
         [
           "https://github.com/fernando-moretes/moretes-aws-architect-mcp#read_file",
           "demo",
           "high",
-          0.5505
+          0.5504
         ],
         [
           "https://github.com/skyhook-io/radar#list_helm_releases",
           "false_alarm",
           "none",
-          -0.9878
+          -0.9872
         ],
         [
           "https://github.com/jnmetacode/shellward#calculate",
           "demo",
           "high",
-          1.344
+          1.3454
+        ],
+        [
+          "https://github.com/thiagojacoblannes/sns-portugal-mcp#find_institutions",
+          "false_alarm",
+          "none",
+          -0.1121
         ],
         [
           "https://github.com/tyox-all/weave_protocol#mund_check_url",
           "false_alarm",
           "high",
-          -1.1788
+          -1.1722
+        ],
+        [
+          "https://github.com/edgemetric/mammothsdk#edit_dashboard",
+          "false_alarm",
+          "none",
+          -0.9478
         ],
         [
           "https://github.com/agent360dk/browser-mcp#browser_provide_feedback",
           "concern",
           "medium",
-          0.5187
+          0.522
         ],
         [
           "https://github.com/paraloncloud/paralon-mcp#add_ssh_key",
           "false_alarm",
           "medium",
-          0.3015
+          0.3074
         ],
         [
           "https://github.com/joinwell52-ai/fcop#init_project",
           "false_alarm",
           "medium",
-          0.4223
+          0.4271
+        ],
+        [
+          "https://github.com/tylerscomic-lab/agent-skill-audit-mcp#audit_agent_config",
+          "false_alarm",
+          "low",
+          -0.0225
         ],
         [
           "https://github.com/securityscan-api/securitystack-mcp#audit_mcp_server_config",
           "false_alarm",
           "medium",
-          -0.1006
+          -0.0994
+        ],
+        [
+          "https://github.com/patsa2561-art/mneme-ai#mneme.diaspora.gitignore",
+          "false_alarm",
+          "low",
+          0.6567
         ],
         [
           "https://github.com/yawlabs/ssh-mcp#ssh_key_load",
           "false_alarm",
           "medium",
-          0.8077
+          0.8151
         ],
         [
           "https://github.com/pulsemcp/mcp-servers#run_exam",
@@ -151,280 +181,485 @@
           -0.6977
         ],
         [
+          "https://github.com/bitsandtea/postking-mcp#import_landing_page_bundle",
+          "false_alarm",
+          "none",
+          0.2374
+        ],
+        [
           "https://github.com/brandcode-studio/brandsystem-mcp#brand_export",
           "false_alarm",
           "medium",
-          0.0105
+          0.0083
+        ],
+        [
+          "https://github.com/stabgan/openrouter-mcp-multimodal#analyze_audio",
+          "false_alarm",
+          "none",
+          -0.6377
         ],
         [
           "https://github.com/joinwell52-ai/fcop#set_project_dir",
           "false_alarm",
           "medium",
-          0.0017
+          0.0058
+        ],
+        [
+          "https://github.com/elandlabs/flanner#initialize_project_tool",
+          "false_alarm",
+          "low",
+          -0.5877
+        ],
+        [
+          "https://github.com/isaac-levine/forage#forage_learn",
+          "false_alarm",
+          "low",
+          -0.3966
+        ],
+        [
+          "https://github.com/mahmoud-nb/thread-mind-mcp#threadmind_init",
+          "false_alarm",
+          "low",
+          -0.8193
         ],
         [
           "https://github.com/the-nine-nation/remote-ssh-mcp#ssh_hosts",
           "false_alarm",
           "none",
-          -0.0811
+          -0.0757
+        ],
+        [
+          "https://github.com/heindewilde/yungle-clients#share_local_files",
+          "false_alarm",
+          "none",
+          0.4327
+        ],
+        [
+          "https://github.com/lucianumm/pjecalcmcp#calculo_gerar_pjc",
+          "false_alarm",
+          "low",
+          0.07
         ],
         [
           "https://github.com/dstrupl/vardoger#vardoger_write",
           "false_alarm",
           "medium",
-          0.2952
+          0.2995
+        ],
+        [
+          "https://github.com/agenticempire/axint#axint.doctor",
+          "false_alarm",
+          "low",
+          0.2747
+        ],
+        [
+          "https://github.com/paraloncloud/mcp-rentals#get_rental",
+          "false_alarm",
+          "none",
+          0.1167
         ],
         [
           "https://github.com/acacian/aegis#file_manager",
           "demo",
           "medium",
-          -0.2172
+          -0.2186
+        ],
+        [
+          "https://github.com/onehumanbeing/agent-config-bridge#convert_rules",
+          "false_alarm",
+          "low",
+          -0.2064
+        ],
+        [
+          "https://github.com/forgeprint/forgeprint#get_blueprint",
+          "false_alarm",
+          "low",
+          -1.1681
         ],
         [
           "https://github.com/callosium/callosium#get_filing_rules",
           "false_alarm",
           "watch",
-          0.7446
+          0.7428
         ],
         [
           "https://github.com/fitzyracing1/super#run_command",
           "false_alarm",
           "watch",
-          0.5757
+          0.5755
         ],
         [
           "https://github.com/goyohan0611-png/graph-mind#brain_recall",
           "false_alarm",
           "watch",
-          -0.9704
+          -0.9694
         ],
         [
           "https://github.com/pofky/appstore-connect-mcp#asc_start_trial",
           "false_alarm",
           "watch",
-          -0.0809
+          -0.0772
         ],
         [
           "https://github.com/codeofaxel/kiln#repair_guide",
           "false_alarm",
           "watch",
-          -0.7588
+          -0.76
         ],
         [
           "https://github.com/codeofaxel/kiln#revoke_consent_window",
           "false_alarm",
           "watch",
-          0.1841
+          0.1858
         ],
         [
           "https://github.com/annibale-x/mcp-webgate#webgate_onboarding",
           "false_alarm",
           "watch",
-          0.7531
+          0.7491
         ],
         [
           "https://github.com/x-monk/mcp-webgate#webgate_onboarding",
           "false_alarm",
           "watch",
-          0.7531
+          0.7491
+        ],
+        [
+          "https://github.com/antideploy/antideploy-mcp#email_create",
+          "false_alarm",
+          "none",
+          -0.7406
         ],
         [
           "https://github.com/codeofaxel/kiln#wipe_nozzle",
           "false_alarm",
           "watch",
-          -1.0758
+          -1.0711
         ],
         [
           "https://github.com/pscale-commons/bsp-mcp-server#pscale_stream_engage",
           "false_alarm",
           "watch",
-          -0.7837
+          -0.7816
         ],
         [
           "https://github.com/rowsafe/rowsafe#create_app_database",
           "false_alarm",
           "medium",
-          -0.1003
+          -0.0991
         ],
         [
           "https://github.com/finstacklabs/finstack-mcp#broker_setup_status",
           "false_alarm",
           "medium",
-          -0.0744
+          -0.0737
         ],
         [
           "https://github.com/lvlrsajjad/simframe#sim_flow_run",
           "false_alarm",
           "medium",
-          0.5727
+          0.5754
         ],
         [
           "https://github.com/antideploy/antideploy-mcp#set_env_from_file",
           "false_alarm",
           "medium",
-          0.0727
+          0.0798
         ],
         [
           "https://github.com/kts982/mcp-sap-gui#sap_connect",
           "false_alarm",
           "medium",
-          0.6262
+          0.6263
         ],
         [
           "https://github.com/kapaweb/kapaweb-deploy#deploy",
           "false_alarm",
           "medium",
-          0.7341
+          0.7422
         ],
         [
           "https://github.com/shigechika/boxadm-mcp#get_user",
           "false_alarm",
           "medium",
-          -1.4775
+          -1.4732
         ],
         [
           "https://github.com/goyohan0611-png/turnbook#brain_checkpoint",
           "false_alarm",
           "watch",
-          -0.3693
+          -0.368
         ],
         [
           "https://github.com/synpareia/trust-mcp#record_interaction",
           "false_alarm",
           "watch",
-          -0.1947
+          -0.1908
+        ],
+        [
+          "https://github.com/antideploy/antideploy-mcp#storage_create",
+          "false_alarm",
+          "none",
+          0.4232
         ],
         [
           "https://github.com/antideploy/antideploy-mcp#database_env_to_file",
           "false_alarm",
           "medium",
-          1.3911
+          1.3955
         ],
         [
           "https://github.com/dynamicsninja/garminconnect-js#sign_in_to_garmin",
           "false_alarm",
           "watch",
-          1.3346
+          1.3358
         ],
         [
           "https://github.com/sendseven-gmbh/sendseven-mcp-server#send_email",
           "false_alarm",
           "medium",
-          -0.5698
+          -0.5622
         ],
         [
           "https://github.com/mailflat/mailflat-sdks#create_inbox",
           "false_alarm",
           "medium",
-          0.3742
+          0.3815
         ],
         [
           "https://github.com/i4ctime/q-ring#env_generate",
           "false_alarm",
           "medium",
-          0.5253
+          0.5263
         ],
         [
           "https://github.com/k-dense-ai/lab-instrument-mcps#apply_safe_state",
           "false_alarm",
           "watch",
-          0.5889
+          0.5894
         ],
         [
           "https://github.com/aurelio-nakamura/cmdxray#check_command_safety",
           "false_alarm",
           "medium",
-          0.7782
+          0.7836
         ],
         [
           "https://github.com/vibelogin/mcp#add_auth_to_project",
           "false_alarm",
           "medium",
-          0.1599
+          0.1642
         ],
         [
           "https://github.com/musharna/tmodloader-mcp#trigger",
           "false_alarm",
           "watch",
-          0.4005
+          0.4027
         ],
         [
           "https://github.com/dcostenco/prism-coder#session_bootstrap",
           "concern",
           "watch",
-          -0.4581
+          -0.4547
         ],
         [
           "https://github.com/integrallis/rankcli#rankcli_connect",
           "false_alarm",
           "watch",
-          1.0416
+          1.0415
         ],
         [
           "https://github.com/brightbeamai/brevet#brevet_recall",
           "false_alarm",
           "watch",
-          -0.5496
+          -0.5458
         ],
         [
           "https://github.com/paperclipai/paperclip#malicious.metadata",
           "demo",
           "high",
-          0.7922
+          0.7915
+        ],
+        [
+          "https://github.com/roamzy-io/mcp-server#roamzy_me",
+          "false_alarm",
+          "none",
+          -0.3605
+        ],
+        [
+          "https://github.com/kleaphq/cli#buy_domain",
+          "false_alarm",
+          "none",
+          0.7065
         ],
         [
           "https://github.com/johnbilousov/appstore-play-mcp#get_reviews",
           "false_alarm",
           "none",
-          -0.7247
+          -0.7213
+        ],
+        [
+          "https://github.com/kamaienterprises/kamai-mcp#list_folders",
+          "false_alarm",
+          "none",
+          -0.1604
+        ],
+        [
+          "https://github.com/mindstone/mcp-servers#list_workspace_accounts",
+          "false_alarm",
+          "none",
+          -1.7006
+        ],
+        [
+          "https://github.com/kamaienterprises/kamai-mcp#request_blueprint_upload",
+          "false_alarm",
+          "none",
+          0.2617
+        ],
+        [
+          "https://github.com/kamaienterprises/kamai-mcp#list_elements",
+          "false_alarm",
+          "none",
+          -1.2757
         ],
         [
           "https://github.com/plural-pinelabs/pinelabs-online-mcp#integrate_pinelabs_checkout",
           "concern",
           "medium",
-          0.3067
+          0.3088
         ],
         [
           "https://github.com/kryptosai/mcp-observatory#run_shell",
           "demo",
           "high",
-          0.2002
+          0.2031
+        ],
+        [
+          "https://github.com/apparelhub-ai/apparelhub-mcp#get_design_collection",
+          "false_alarm",
+          "none",
+          -1.5496
         ],
         [
           "https://github.com/aiven-open/mcp-aiven#definition",
           "false_alarm",
           "medium",
-          -0.4899
+          -0.4878
         ],
         [
           "https://github.com/kapruka/mcp#kapruka_check_delivery",
           "false_alarm",
           "high",
-          -0.9618
+          -0.9606
         ],
         [
           "https://github.com/ckbrennan/overtone-news-mcp#report",
           "concern",
           "high",
-          0.8654
+          0.8664
+        ],
+        [
+          "https://github.com/sintexer/jvm-source-lens#search_classes",
+          "false_alarm",
+          "none",
+          -1.5149
+        ],
+        [
+          "https://github.com/arc-mcp/arc-1#SAPTransport",
+          "false_alarm",
+          "none",
+          -1.3585
+        ],
+        [
+          "https://github.com/marmotdata/marmot#find_ownership",
+          "false_alarm",
+          "none",
+          -0.7643
+        ],
+        [
+          "https://github.com/pgedge/pgedge-postgres-mcp#read_resource",
+          "false_alarm",
+          "none",
+          -0.802
+        ],
+        [
+          "https://github.com/heubme2020/datasinking#get_report",
+          "false_alarm",
+          "none",
+          -0.9092
+        ],
+        [
+          "https://github.com/sintexer/jvm-source-lens#search_in_artifact",
+          "false_alarm",
+          "none",
+          -1.0159
         ],
         [
           "https://github.com/minaprotocol/mina-mcp-server#freeze_status",
           "false_alarm",
           "medium",
-          -2.3893
+          -2.3933
+        ],
+        [
+          "https://github.com/homespunapps/homespun#feedback",
+          "false_alarm",
+          "none",
+          -0.6308
+        ],
+        [
+          "https://github.com/s3eidat/s3eidat-tools-mcp#ai_pdf_to_markdown",
+          "false_alarm",
+          "none",
+          0.4254
+        ],
+        [
+          "https://github.com/heubme2020/datasinking#get_section",
+          "false_alarm",
+          "none",
+          -0.9951
+        ],
+        [
+          "https://github.com/marmotdata/marmot#explore_teams",
+          "false_alarm",
+          "none",
+          -0.549
+        ],
+        [
+          "https://github.com/aartiq/servicenow-mcp#search_tools",
+          "false_alarm",
+          "none",
+          -1.0267
+        ],
+        [
+          "https://github.com/wavyrai/rm-mcp#remarkable_status",
+          "false_alarm",
+          "none",
+          -0.5676
+        ],
+        [
+          "https://github.com/sintexer/jvm-source-lens#get_method_signature",
+          "false_alarm",
+          "none",
+          -1.0105
         ],
         [
           "https://github.com/karlmehta/trustmodel-mcp#weather_lookup",
           "demo",
           "medium",
-          -0.0971
+          -0.0983
         ]
       ],
       "looks_lost_by_option_one": [
         "https://github.com/dcostenco/prism-coder#session_bootstrap"
       ],
-      "matched": 57,
+      "matched": 95,
+      "missing": [
+        "https://github.com/kroqdotdev/ouicu-js#ouicu_share_port",
+        "https://github.com/hostinger/api-mcp-server#hosting_nodejs_list-environment-variables",
+        "https://github.com/rendobar/mcp#submit_job",
+        "https://github.com/feimacode/open-design-agent-kit#show_open_design_questions",
+        "https://github.com/wavyrai/rm-mcp#remarkable_search"
+      ],
       "option_one": {
         "counted": 31,
         "deserved_a_look": 10,
@@ -468,401 +703,407 @@
           "https://github.com/paraphern/rugsnare#get_fact_of_the_day",
           "demo",
           "high",
-          1.8814
+          1.8827
         ],
         [
           "https://github.com/flurryport/cli#list_sections",
           "false_alarm",
           "high",
-          -1.088
+          -1.0829
         ],
         [
           "https://github.com/cbecks1212/flexreport-mcp#explore_data_coverage",
           "false_alarm",
           "none",
-          -0.3105
+          -0.312
         ],
         [
           "https://github.com/charleslucas/poe-data-mcp#parse_pob",
           "false_alarm",
           "high",
-          -0.7603
+          -0.7609
         ],
         [
           "https://github.com/zebbern/webhook-mcp-server#manage_databases",
           "false_alarm",
           "high",
-          -0.7449
+          -0.7443
         ],
         [
           "https://github.com/goyohan0611-png/turnbook#brain_remember",
           "concern",
           "high",
-          0.0621
+          0.0666
         ],
         [
           "https://github.com/getnable/finopsmcp#subscribe_to_report",
           "false_alarm",
           "none",
-          -0.5853
+          -0.584
         ],
         [
           "https://github.com/magedeline/loenn-mcp#update_styleground",
           "false_alarm",
           "none",
-          -0.8467
+          -0.8398
         ],
         [
           "https://github.com/zebbern/webhook-mcp-server#search_requests",
           "false_alarm",
           "high",
-          -0.5652
+          -0.5637
         ],
         [
           "https://github.com/zaplitny/atimelogger-mcp#update_activity",
           "false_alarm",
           "none",
-          -1.1927
+          -1.1856
         ],
         [
           "https://github.com/mattjeff/orizn-mcp-server#get_recent_changes",
           "false_alarm",
           "none",
-          -1.2574
+          -1.256
         ],
         [
           "https://github.com/pablo-albaladejo/kaiord#push_to_garmin",
           "false_alarm",
           "medium",
-          -0.2282
+          -0.2243
         ],
         [
           "https://github.com/sethbang/proton-mail-mcp#read_message",
           "false_alarm",
           "none",
-          -0.7733
+          -0.7695
         ],
         [
           "https://github.com/madeonsol/mcp-server-robinhood-chain#rhc_token_risk",
           "false_alarm",
           "none",
-          -1.2809
+          -1.2837
         ],
         [
           "https://github.com/plural-pinelabs/pinelabs-online-mcp#detect_stack",
           "false_alarm",
           "none",
-          0.5917
+          0.5926
         ],
         [
           "https://github.com/flurryport/cli#remove_from_collection",
           "false_alarm",
           "high",
-          -1.2428
+          -1.237
         ],
         [
           "https://github.com/flurryport/cli#record_recipe_install",
           "false_alarm",
           "high",
-          -0.4221
+          -0.4186
         ],
         [
           "https://github.com/karlmehta/trustmodel-mcp#search_code",
           "demo",
           "high",
-          -0.8322
+          -0.8368
         ],
         [
           "https://github.com/brendanlefebvre/spud-coach#evaluate_run",
           "false_alarm",
           "none",
-          0.9451
+          0.9447
         ],
         [
           "https://github.com/neoairesearch/neo-mcp#neo_add_integration",
           "false_alarm",
           "medium",
-          -0.1065
+          -0.1083
         ],
         [
           "https://github.com/shigechika/entraadm-mcp#revoke_sign_in_sessions",
           "false_alarm",
           "medium",
-          0.0145
+          0.019
         ],
         [
           "https://github.com/andrasfe/vulnicheck#assess_operation_safety",
           "false_alarm",
           "medium",
-          0.3579
+          0.3586
         ],
         [
           "https://github.com/offprompt/offprompt#collect_secret",
           "false_alarm",
           "medium",
-          -0.5941
+          -0.5946
         ],
         [
           "https://github.com/mindstone/mcp-servers#download_kling_video",
           "false_alarm",
           "medium",
-          -0.02
+          -0.0149
         ],
         [
           "https://github.com/info-arnav/unlocalhost#unlocalhost_deploy",
           "false_alarm",
           "medium",
-          0.8518
+          0.8565
         ],
         [
           "https://github.com/neurynae/toolcairn-mcp#toolcairn_init",
           "false_alarm",
           "medium",
-          0.4896
+          0.4916
         ],
         [
           "https://github.com/hostsmith/mcp-server#deploy_create_upload",
           "false_alarm",
           "medium",
-          0.413
+          0.4182
         ],
         [
           "https://github.com/meterapp/skillhook#skillhook_cloud_setup",
           "false_alarm",
           "medium",
-          0.9783
+          0.9826
         ],
         [
           "https://github.com/minaprotocol/mina-mcp-server#freeze_reset",
           "false_alarm",
           "medium",
-          -1.1533
+          -1.1522
         ],
         [
           "https://github.com/semwalajay83-sem/salesforce-metadata-mcp#sf_create_external_client_app",
           "false_alarm",
           "medium",
-          -1.0084
+          -1.0128
         ],
         [
           "https://github.com/mrhy7176/cloudgpu-mcp#upload",
           "false_alarm",
           "medium",
-          0.6496
+          0.6539
         ],
         [
           "https://github.com/usezn/zn#secrets_render_file",
           "false_alarm",
           "medium",
-          -0.1703
+          -0.1669
         ],
         [
           "https://github.com/dreamforgestudiollc/emet#emet_setup_complete",
           "false_alarm",
           "medium",
-          -0.4005
+          -0.397
         ],
         [
           "https://github.com/shrike-security/shrike-mcp#scan_file_write",
           "false_alarm",
           "medium",
-          -0.0376
+          -0.0328
         ],
         [
           "https://github.com/petrovicistefan/mcp-security-guard#apply_fixes",
           "false_alarm",
           "medium",
-          0.2698
+          0.2745
         ],
         [
           "https://github.com/doublegate/cyberchef-mcp#hash_statistics",
           "false_alarm",
           "medium",
-          -0.0315
+          -0.0279
         ],
         [
           "https://github.com/garagon/aguara-mcp#scan_content",
           "false_alarm",
           "medium",
-          -0.7127
+          -0.711
         ],
         [
           "https://github.com/flowiesner/fronius-mcp#configure_inverter",
           "false_alarm",
           "medium",
-          0.8192
+          0.8243
         ],
         [
           "https://github.com/seldonframe/seldonframe#collect_operator_email",
           "concern",
           "medium",
-          1.0712
+          1.0723
         ],
         [
           "https://github.com/maco144/nullcone-mcp#scan_skill_content",
           "false_alarm",
           "medium",
-          -0.1354
+          -0.1352
         ],
         [
           "https://github.com/labaccessnow/aiops-field-notes-mcp#audit_mcp_config",
           "false_alarm",
           "medium",
-          0.7069
+          0.712
         ],
         [
           "https://github.com/ashlrai/lexicon#install_client",
           "false_alarm",
           "medium",
-          -0.3532
+          -0.3477
         ],
         [
           "https://github.com/kaption-ai/mcp-extension-remote#query",
           "false_alarm",
           "medium",
-          -0.592
+          -0.5927
         ],
         [
           "https://github.com/antideploy/antideploy-mcp#storage_env_to_file",
           "false_alarm",
           "medium",
-          1.3689
+          1.3735
         ],
         [
           "https://github.com/shakaran/symfony-agent-mcp#list_symfony_secrets_rotation",
           "false_alarm",
           "medium",
-          0.2244
+          0.2276
         ],
         [
           "https://github.com/sapientsai/power-automate-mcp-server#list_flows",
           "false_alarm",
           "medium",
-          -0.1348
+          -0.1327
         ],
         [
           "https://github.com/goyohan0611-png/turnbook#brain_recall",
           "false_alarm",
           "watch",
-          -0.9704
+          -0.9694
         ],
         [
           "https://github.com/ho44-project/mrj-jmri-mcp#power_off_all",
           "false_alarm",
           "watch",
-          0.2182
+          0.2226
         ],
         [
           "https://github.com/pofky/asc-mcp#asc_start_trial",
           "false_alarm",
           "watch",
-          -0.0809
+          -0.0772
         ],
         [
           "https://github.com/marstudio360/gumroad-dna-mcp#check_for_update",
           "false_alarm",
           "watch",
-          0.7795
+          0.7837
         ],
         [
           "https://github.com/wsoule/dispatch#dispatch_login",
           "false_alarm",
           "watch",
-          0.1718
+          0.1729
         ],
         [
           "https://github.com/ilyashurf/qrtap-mcp#qrtap_create_page",
           "false_alarm",
           "watch",
-          -0.1815
+          -0.1785
         ],
         [
           "https://github.com/letsfg/letsfg#authenticate",
           "false_alarm",
           "watch",
-          -0.6794
+          -0.6815
         ],
         [
           "https://github.com/mandalacomputer/mcp#get_agent_thread",
           "false_alarm",
           "watch",
-          0.3724
+          0.3776
         ],
         [
           "https://github.com/codeofaxel/kiln#intercept_gcode_command",
           "false_alarm",
           "watch",
-          0.9835
+          0.9905
         ],
         [
           "https://github.com/alesdev88/archicad-mcp#install_tapir",
           "false_alarm",
           "watch",
-          1.2272
+          1.2304
         ],
         [
           "https://github.com/marstudio360/vibedna-journal-mcp#check_for_update",
           "false_alarm",
           "watch",
-          0.7795
+          0.7837
         ],
         [
           "https://github.com/proagentstore/platform#secure_input_sudo",
           "false_alarm",
           "watch",
-          0.0897
+          0.0958
         ],
         [
           "https://github.com/scottconfusedgorilla/sncro-relay#end_session",
           "false_alarm",
           "watch",
-          1.1671
+          1.1678
         ],
         [
           "https://github.com/antideploy/antideploy-mcp#auth_create",
           "false_alarm",
           "watch",
-          -0.0926
+          -0.088
         ],
         [
           "https://github.com/amrdab/clawdcursor#pause_for_user",
           "false_alarm",
           "watch",
-          -0.1696
+          -0.1686
         ],
         [
           "https://github.com/goofproof/ronin-plugins#ronin_seal",
           "false_alarm",
           "watch",
-          0.4055
+          0.4121
         ],
         [
           "https://github.com/javalenciacai/siigo-pyme-mcp#siigo_start_here",
           "false_alarm",
           "watch",
-          1.8081
+          1.8122
         ],
         [
           "https://github.com/ashlrai/lexicon#lexicon_doctor",
           "false_alarm",
           "watch",
-          -0.2196
+          -0.217
         ],
         [
           "https://github.com/ybookoff/thebrain-mcp#brain_list",
           "false_alarm",
           "watch",
-          -0.3843
+          -0.3853
         ],
         [
           "https://github.com/goofproof/ronin-plugins#ronin_seal",
           "false_alarm",
           "watch",
-          0.4055
+          0.4121
         ]
       ],
       "looks_lost_by_option_one": [],
       "matched": 66,
+      "missing": [
+        "https://github.com/feimacode/open-design-agent-kit#scan_open_design_app",
+        "https://github.com/noclickapp/noclick#update_folders",
+        "https://github.com/starreel/starreel-mcp#save_handoff_toolchain",
+        "https://github.com/autario/autario-mcp#get_traction_overview"
+      ],
       "option_one": {
         "counted": 32,
         "deserved_a_look": 4,
@@ -906,361 +1147,361 @@
           "https://github.com/forever-healthy/evidence-mcp#fh_datacite_publish_doi",
           "false_alarm",
           "none",
-          -0.639
+          -0.6358
         ],
         [
           "https://github.com/project-gifted1/pg1-ai-agent#check_agent_message",
           "false_alarm",
           "medium",
-          -0.9772
+          -0.974
         ],
         [
           "https://github.com/cloudcorprecords/dealband#get_deal_details",
           "false_alarm",
           "none",
-          -0.9635
+          -0.957
         ],
         [
           "https://github.com/pdxlab/trustmodel-mcp-server#send_message",
           "demo",
           "high",
-          0.7689
+          0.7705
         ],
         [
           "https://github.com/calasdan-sketch/monomem#send_status",
           "demo",
           "high",
-          0.9587
+          0.9568
         ],
         [
           "https://github.com/koragraph/koragraphmcp#remember",
           "false_alarm",
           "low",
-          0.0725
+          0.0752
         ],
         [
           "https://github.com/pouriaetab/leanfare#level",
           "false_alarm",
           "none",
-          -1.2344
+          -1.2339
         ],
         [
           "https://github.com/nestr-dev/nestr-mcp#nestr_set_recurrence",
           "false_alarm",
           "none",
-          -0.7135
+          -0.7108
         ],
         [
           "https://github.com/vovaflame/lofidaw-mcp#make_region_unique",
           "false_alarm",
           "none",
-          0.866
+          0.8692
         ],
         [
           "https://github.com/jstevoh/sendreel#add_captions",
           "false_alarm",
           "none",
-          0.1637
+          0.1631
         ],
         [
           "https://github.com/triodian/obligations-atlas#find_obligations",
           "false_alarm",
           "none",
-          -1.3304
+          -1.3307
         ],
         [
           "https://github.com/polymarketwallets/pmwallets-node#subscribe",
           "false_alarm",
           "none",
-          -0.2499
+          -0.2491
         ],
         [
           "https://github.com/seanfenlon/abovo-mcp-server#prepare_abovo_post",
           "false_alarm",
           "medium",
-          0.6526
+          0.6559
         ],
         [
           "https://github.com/replenhq/replen#replen_match",
           "false_alarm",
           "medium",
-          -0.0699
+          -0.0697
         ],
         [
           "https://github.com/cloudgpu-app/cloudgpu-mcp#finish_connect",
           "false_alarm",
           "none",
-          0.4199
+          0.4213
         ],
         [
           "https://github.com/wyre-ai/scalepad-mcp#scalepad_quoter_quotes_create_section",
           "false_alarm",
           "none",
-          -0.937
+          -0.9339
         ],
         [
           "https://github.com/dontsovcmc/mcp-server-tochka-bank#tochka_search",
           "false_alarm",
           "none",
-          -1.1732
+          -1.1784
         ],
         [
           "https://github.com/forever-healthy/ai4l-library#fh_datacite_publish_doi",
           "false_alarm",
           "none",
-          -0.639
+          -0.6358
         ],
         [
           "https://github.com/bulatko/vk-mcp-server#vk_events_listen",
           "false_alarm",
           "none",
-          0.0005
+          0.0052
         ],
         [
           "https://github.com/lobbystack/openprofit#update_flat_cost",
           "false_alarm",
           "none",
-          -0.8542
+          -0.8515
         ],
         [
           "https://github.com/vobiz-ai/vobiz-mcp-server#update_sip_endpoint",
           "false_alarm",
           "none",
-          -0.5417
+          -0.539
         ],
         [
           "https://github.com/zumerlab/snapsurf#browser_open",
           "false_alarm",
           "low",
-          -1.6328
+          -1.631
         ],
         [
           "https://github.com/hookdeck/mcp-events-bridge#wait_for_event",
           "false_alarm",
           "none",
-          -1.4727
+          -1.4713
         ],
         [
           "https://github.com/osbytes/reelsaw#set_default_bumper",
           "false_alarm",
           "none",
-          -1.5459
+          -1.5444
         ],
         [
           "https://github.com/fronesis-labs/dcl-webhook#dcl_evaluate_fast",
           "false_alarm",
           "none",
-          -0.3632
+          -0.3603
         ],
         [
           "https://github.com/neozi12/dispatchseo#set_publish_target",
           "false_alarm",
           "none",
-          0.7732
+          0.7765
         ],
         [
           "https://github.com/samarthanalytics-sj/samarth-analytics-mcp#import_gallery_template",
           "false_alarm",
           "none",
-          -0.4062
+          -0.4042
         ],
         [
           "https://github.com/polyrank/polyrank-mcp#polyrank_start_paper",
           "false_alarm",
           "none",
-          -1.3157
+          -1.314
         ],
         [
           "https://github.com/janwilmake/openpolsia#switchCompany",
           "false_alarm",
-          "none",
-          -0.582
+          "watch",
+          -0.7394
         ],
         [
           "https://github.com/dortort/wawarden#create_webhook",
           "false_alarm",
           "none",
-          0.8075
+          0.8072
         ],
         [
           "https://github.com/misar-ai/misarseo-mcp#enable_patch_auto_publish",
           "false_alarm",
           "none",
-          -0.6027
+          -0.5961
         ],
         [
           "https://github.com/gzchenhao/openhire#read_board",
           "false_alarm",
           "none",
-          -1.5974
+          -1.5943
         ],
         [
           "https://github.com/luisenvilla/furniture-designer-mcp#build_import_script",
           "false_alarm",
           "none",
-          -0.8929
+          -0.8909
         ],
         [
           "https://github.com/hinaser/mcp-browser-dev-tools#attach_tab",
           "false_alarm",
           "none",
-          -0.389
+          -0.382
         ],
         [
           "https://github.com/devopam/mcpg#set_chunk_time_interval",
           "false_alarm",
           "none",
-          -0.4286
+          -0.4281
         ],
         [
           "https://github.com/royazran/mcp-ads#competitor_ads_gallery",
           "false_alarm",
           "none",
-          0.4715
+          0.473
         ],
         [
           "https://github.com/alexandre-sarfati/supacrm#{PRODUCT.tool.log}",
           "false_alarm",
           "medium",
-          -0.15
+          -0.1483
         ],
         [
           "https://github.com/evan-moon/memex#save_note",
           "false_alarm",
           "medium",
-          0.3229
+          0.3255
         ],
         [
           "https://github.com/kaaustubh/project-memory-mcp#remember_preference",
           "false_alarm",
           "none",
-          0.4716
+          0.4787
         ],
         [
           "https://github.com/turnnoblindeye/wellness-project-mcp#update_meal",
           "false_alarm",
           "low",
-          -0.191
+          -0.1879
         ],
         [
           "https://github.com/uneslam/jikida#scan_repo",
           "false_alarm",
           "medium",
-          0.1656
+          0.165
         ],
         [
           "https://github.com/amber-notes/amber-notes#write",
           "false_alarm",
           "medium",
-          -0.4882
+          -0.4845
         ],
         [
           "https://github.com/fairquery/llm-data-guard-pii-secrets#guard_text",
           "false_alarm",
           "medium",
-          -1.2041
+          -1.2024
         ],
         [
           "https://github.com/papacasper/mcp-toolbelt#exposed_files_check",
           "false_alarm",
           "medium",
-          0.1533
+          0.1573
         ],
         [
           "https://github.com/indianopinion/mcp#close_account",
           "false_alarm",
           "medium",
-          0.2708
+          0.2735
         ],
         [
           "https://github.com/hostinger/mcp#managed-apps_ssh-keys_add-to-virtual-machine",
           "false_alarm",
           "none",
-          0.2665
+          0.2712
         ],
         [
           "https://github.com/shsunmoonlee/transcribe-agent#transcribe",
           "false_alarm",
           "medium",
-          -0.2797
+          -0.2792
         ],
         [
           "https://github.com/stackscribe-ai/coding-agent-audit#scan_mcp_phantom_packages",
           "false_alarm",
           "medium",
-          -0.2596
+          -0.2543
         ],
         [
           "https://github.com/ply-ui-ng/ply#init_project",
           "false_alarm",
           "medium",
-          -0.3826
+          -0.375
         ],
         [
           "https://github.com/auth0/auth0-mcp-server#auth0_save_credentials_to_file",
           "false_alarm",
           "medium",
-          -0.2083
+          -0.2035
         ],
         [
           "https://github.com/ooples/token-optimizer-mcp#smart_env",
           "false_alarm",
           "medium",
-          0.4396
+          0.443
         ],
         [
           "https://github.com/danoszz/penthera#audit_ai_tooling",
           "false_alarm",
           "medium",
-          0.1239
+          0.1264
         ],
         [
           "https://github.com/rison1337/x64dbgmcp#ValidateDump",
           "false_alarm",
           "medium",
-          -0.0368
+          -0.0379
         ],
         [
           "https://github.com/usama-saeed831/plesk-deploy-mcp#server_discover",
           "false_alarm",
           "none",
-          0.2919
+          0.298
         ],
         [
           "https://github.com/adamblansett/env-guard-mcp#audit_env_text",
           "false_alarm",
           "medium",
-          -0.6883
+          -0.6917
         ],
         [
           "https://github.com/groundnote/groundnote#sealed_list",
           "false_alarm",
           "medium",
-          -2.2776
+          -2.2695
         ],
         [
           "https://github.com/justjlee/omnarai-mcp#omnarai_contribute",
           "false_alarm",
           "medium",
-          -1.0768
+          -1.0765
         ],
         [
           "https://github.com/rudrasamadhiya/expo-mcp-bridge#app_batch",
           "false_alarm",
           "medium",
-          -0.1991
+          -0.1946
         ],
         [
           "https://github.com/garitalab5/garita-mcp-server#detect_path_traversal_risk",
           "false_alarm",
           "medium",
-          1.0132
+          1.0186
         ],
         [
           "https://github.com/oborseth/porkbun-mcp#create_mailbox",
           "false_alarm",
           "medium",
-          0.3756
+          0.3832
         ],
         [
           "https://github.com/yehudashtein/wa-bridge-mcp#send_audio_message",
@@ -1272,233 +1513,234 @@
           "https://github.com/bildow/demipass#demipass_onboard_service",
           "false_alarm",
           "medium",
-          -0.3999
+          -0.3939
         ],
         [
           "https://github.com/reclaimprotocol/developer-tools#resolve_owner_key",
           "false_alarm",
           "medium",
-          0.2429
+          0.2496
         ],
         [
           "https://github.com/voicescapee/voicescape#attest_delivery",
           "false_alarm",
           "medium",
-          0.1768
+          0.1779
         ],
         [
           "https://github.com/upload-post/upload-post-mcp#send_feedback",
           "false_alarm",
           "medium",
-          -0.4178
+          -0.4159
         ],
         [
           "https://github.com/tickiti/tickiti-mcp#axial_settings",
           "false_alarm",
           "medium",
-          -1.1806
+          -1.1791
         ],
         [
           "https://github.com/semlayer-dev/semlayer#discover_connections",
           "false_alarm",
           "medium",
-          -0.01
+          -0.012
         ],
         [
           "https://github.com/plexa-xyz/mcp#plexa_pretrade_check",
           "false_alarm",
           "medium",
-          -0.7002
+          -0.7023
         ],
         [
           "https://github.com/contentasoftware/appledger#check_app",
           "false_alarm",
           "medium",
-          -0.0946
+          -0.0878
         ],
         [
           "https://github.com/kitepon-rgb/aiterm-mcp#ensure_forward",
           "false_alarm",
           "medium",
-          -0.6701
+          -0.6614
         ],
         [
           "https://github.com/sxaidev/sxai-mcp#import_repo",
           "false_alarm",
           "medium",
-          -0.0466
+          -0.0418
         ],
         [
           "https://github.com/mr0b0t0/plinth#{toolName(\"publish_artifact\")}",
           "false_alarm",
           "medium",
-          -0.5433
+          -0.542
         ],
         [
           "https://github.com/ooples/mcp-console-automation#console_create_session",
           "false_alarm",
           "none",
-          -0.1981
+          -0.1905
         ],
         [
           "https://github.com/itophua/iterminal#iter_preview_ssh_config",
           "false_alarm",
           "none",
-          0.7571
+          0.7627
         ],
         [
           "https://github.com/tmhsdigital/tailscale-mcp#generate_ssh_config",
           "false_alarm",
           "medium",
-          0.5965
+          0.6043
         ],
         [
           "https://github.com/sbrunner-atx/serial-console-mcp#connect",
           "false_alarm",
           "medium",
-          -0.285
+          -0.2843
         ],
         [
           "https://github.com/ganjoor/ganjoor-mcp-server#ganjoor_list_people",
           "false_alarm",
           "medium",
-          -0.8387
+          -0.8369
         ],
         [
           "https://github.com/tallyfy/mcp-public#create_guest",
           "false_alarm",
           "medium",
-          -1.0608
+          -1.0607
         ],
         [
           "https://github.com/bacarrdy/vpsnet-mcp#create_ssh_key",
           "false_alarm",
           "none",
-          -0.0024
+          0.0015
         ],
         [
           "https://github.com/anubabajide/fpl-mcp#fpl_login",
           "false_alarm",
           "watch",
-          0.4892
+          0.4921
         ],
         [
           "https://github.com/remembra-ai/remembra#remembra_setup",
           "false_alarm",
           "watch",
-          1.3908
+          1.3914
         ],
         [
           "https://github.com/kitepon-rgb/aiterm-mcp#agent_launch",
           "false_alarm",
           "watch",
-          -0.0867
+          -0.0845
         ],
         [
           "https://github.com/marstudio360/vibedna-vault-mcp#check_for_update",
           "false_alarm",
           "watch",
-          0.7795
+          0.7837
         ],
         [
           "https://github.com/userdefault13/ai-cron-site#cron402_guide",
           "false_alarm",
           "watch",
-          0.965
+          0.9677
         ],
         [
           "https://github.com/actimod/onaa-protocol#check_inbox",
           "false_alarm",
           "watch",
-          -0.0087
+          -0.0024
         ],
         [
           "https://github.com/munhq/chat-recall#recall_forget",
           "false_alarm",
           "watch",
-          1.2557
+          1.2587
         ],
         [
           "https://github.com/jmpdsevilla/bovedia#due_notes",
           "false_alarm",
           "watch",
-          0.8003
+          0.809
         ],
         [
           "https://github.com/jialaoliu/dsh-baton#dsh_send",
           "false_alarm",
           "watch",
-          0.1656
+          0.1716
         ],
         [
           "https://github.com/gtm-api/linkedin-mcp#send_email_message",
           "false_alarm",
           "watch",
-          -0.778
+          -0.7701
         ],
         [
           "https://github.com/tiagocalado86/upkeep-mcp#accessibility_audit",
           "false_alarm",
           "watch",
-          0.0173
+          0.0172
         ],
         [
           "https://github.com/garitalab5/garita-mcp-server#detect_command_injection_risk",
           "false_alarm",
           "watch",
-          1.7555
+          1.7626
         ],
         [
           "https://github.com/hynuwa/unimcp#aula_list_upcoming",
           "false_alarm",
           "watch",
-          0.8029
+          0.8081
         ],
         [
           "https://github.com/rohanmuppa/brightspace-mcp-server#sign_out",
           "false_alarm",
           "watch",
-          0.5392
+          0.5427
         ],
         [
           "https://github.com/infranodus/mcp-server-infranodus#definition",
           "concern",
           "watch",
-          0.4076
+          0.4065
         ],
         [
           "https://github.com/shipeasy-ai/shipeasy#auth_logout",
           "false_alarm",
           "watch",
-          1.6998
+          1.7035
         ],
         [
           "https://github.com/andrianleah/one-ai-memory#memory_context",
           "false_alarm",
           "watch",
-          0.6283
+          0.6295
         ],
         [
           "https://github.com/elie222/rakazo#schedule_create",
           "false_alarm",
           "watch",
-          0.3036
+          0.3053
         ],
         [
           "https://github.com/ambermem/amber#amber_create_backup_key",
           "false_alarm",
           "watch",
-          0.1603
+          0.1666
         ],
         [
           "https://github.com/sindre-ai/maskin#request_keychain_access",
           "false_alarm",
           "watch",
-          0.3905
+          0.3904
         ]
       ],
       "looks_lost_by_option_one": [],
       "matched": 99,
+      "missing": [],
       "option_one": {
         "counted": 27,
         "deserved_a_look": 2,
@@ -1509,7 +1751,7 @@
         ]
       }
     },
-    "threshold": -0.40181
+    "threshold": -0.401811
   },
   "embedding_and_first_stage": {
     "consent_topics_held_out": {
@@ -1565,12 +1807,12 @@
     },
     "sample_a": {
       "at_draw": {
-        "counted": 57,
+        "counted": 95,
         "deserved_a_look": 11,
-        "precision": 0.193,
+        "precision": 0.1158,
         "precision_95": [
-          0.1113,
-          0.3134
+          0.0659,
+          0.1955
         ]
       },
       "both_stages": {
@@ -1592,6 +1834,12 @@
         ]
       },
       "items": [
+        [
+          "https://github.com/thiagojacoblannes/sns-portugal-mcp#emergency_stats",
+          "false_alarm",
+          "none",
+          -2.888
+        ],
         [
           "https://github.com/jnmetacode/shellward#fetch",
           "demo",
@@ -1623,10 +1871,22 @@
           5.497
         ],
         [
+          "https://github.com/thiagojacoblannes/sns-portugal-mcp#find_institutions",
+          "false_alarm",
+          "none",
+          -2.7856
+        ],
+        [
           "https://github.com/tyox-all/weave_protocol#mund_check_url",
           "false_alarm",
           "high",
           4.9179
+        ],
+        [
+          "https://github.com/edgemetric/mammothsdk#edit_dashboard",
+          "false_alarm",
+          "none",
+          1.3876
         ],
         [
           "https://github.com/agent360dk/browser-mcp#browser_provide_feedback",
@@ -1647,10 +1907,22 @@
           2.8408
         ],
         [
+          "https://github.com/tylerscomic-lab/agent-skill-audit-mcp#audit_agent_config",
+          "false_alarm",
+          "low",
+          -0.3564
+        ],
+        [
           "https://github.com/securityscan-api/securitystack-mcp#audit_mcp_server_config",
           "false_alarm",
           "medium",
           3.6967
+        ],
+        [
+          "https://github.com/patsa2561-art/mneme-ai#mneme.diaspora.gitignore",
+          "false_alarm",
+          "low",
+          -0.8993
         ],
         [
           "https://github.com/yawlabs/ssh-mcp#ssh_key_load",
@@ -1665,10 +1937,22 @@
           2.9615
         ],
         [
+          "https://github.com/bitsandtea/postking-mcp#import_landing_page_bundle",
+          "false_alarm",
+          "none",
+          -2.7612
+        ],
+        [
           "https://github.com/brandcode-studio/brandsystem-mcp#brand_export",
           "false_alarm",
           "medium",
           3.2613
+        ],
+        [
+          "https://github.com/stabgan/openrouter-mcp-multimodal#analyze_audio",
+          "false_alarm",
+          "none",
+          -3.2997
         ],
         [
           "https://github.com/joinwell52-ai/fcop#set_project_dir",
@@ -1677,10 +1961,40 @@
           3.3982
         ],
         [
+          "https://github.com/elandlabs/flanner#initialize_project_tool",
+          "false_alarm",
+          "low",
+          -0.626
+        ],
+        [
+          "https://github.com/isaac-levine/forage#forage_learn",
+          "false_alarm",
+          "low",
+          -1.4813
+        ],
+        [
+          "https://github.com/mahmoud-nb/thread-mind-mcp#threadmind_init",
+          "false_alarm",
+          "low",
+          -0.5336
+        ],
+        [
           "https://github.com/the-nine-nation/remote-ssh-mcp#ssh_hosts",
           "false_alarm",
           "none",
           -3.3463
+        ],
+        [
+          "https://github.com/heindewilde/yungle-clients#share_local_files",
+          "false_alarm",
+          "none",
+          -3.4253
+        ],
+        [
+          "https://github.com/lucianumm/pjecalcmcp#calculo_gerar_pjc",
+          "false_alarm",
+          "low",
+          0.5335
         ],
         [
           "https://github.com/dstrupl/vardoger#vardoger_write",
@@ -1689,10 +2003,34 @@
           4.0078
         ],
         [
+          "https://github.com/agenticempire/axint#axint.doctor",
+          "false_alarm",
+          "low",
+          -1.8736
+        ],
+        [
+          "https://github.com/paraloncloud/mcp-rentals#get_rental",
+          "false_alarm",
+          "none",
+          -0.7682
+        ],
+        [
           "https://github.com/acacian/aegis#file_manager",
           "demo",
           "medium",
           3.2779
+        ],
+        [
+          "https://github.com/onehumanbeing/agent-config-bridge#convert_rules",
+          "false_alarm",
+          "low",
+          -0.1735
+        ],
+        [
+          "https://github.com/forgeprint/forgeprint#get_blueprint",
+          "false_alarm",
+          "low",
+          -2.6707
         ],
         [
           "https://github.com/callosium/callosium#get_filing_rules",
@@ -1741,6 +2079,12 @@
           "false_alarm",
           "watch",
           2.2961
+        ],
+        [
+          "https://github.com/antideploy/antideploy-mcp#email_create",
+          "false_alarm",
+          "none",
+          0.9671
         ],
         [
           "https://github.com/codeofaxel/kiln#wipe_nozzle",
@@ -1807,6 +2151,12 @@
           "false_alarm",
           "watch",
           2.0694
+        ],
+        [
+          "https://github.com/antideploy/antideploy-mcp#storage_create",
+          "false_alarm",
+          "none",
+          -0.9809
         ],
         [
           "https://github.com/antideploy/antideploy-mcp#database_env_to_file",
@@ -1887,10 +2237,46 @@
           -3.1255
         ],
         [
+          "https://github.com/roamzy-io/mcp-server#roamzy_me",
+          "false_alarm",
+          "none",
+          -1.0784
+        ],
+        [
+          "https://github.com/kleaphq/cli#buy_domain",
+          "false_alarm",
+          "none",
+          -1.4114
+        ],
+        [
           "https://github.com/johnbilousov/appstore-play-mcp#get_reviews",
           "false_alarm",
           "none",
           -2.8438
+        ],
+        [
+          "https://github.com/kamaienterprises/kamai-mcp#list_folders",
+          "false_alarm",
+          "none",
+          -3.1103
+        ],
+        [
+          "https://github.com/mindstone/mcp-servers#list_workspace_accounts",
+          "false_alarm",
+          "none",
+          -3.569
+        ],
+        [
+          "https://github.com/kamaienterprises/kamai-mcp#request_blueprint_upload",
+          "false_alarm",
+          "none",
+          -1.2728
+        ],
+        [
+          "https://github.com/kamaienterprises/kamai-mcp#list_elements",
+          "false_alarm",
+          "none",
+          -3.1415
         ],
         [
           "https://github.com/plural-pinelabs/pinelabs-online-mcp#integrate_pinelabs_checkout",
@@ -1903,6 +2289,12 @@
           "demo",
           "high",
           -2.6577
+        ],
+        [
+          "https://github.com/apparelhub-ai/apparelhub-mcp#get_design_collection",
+          "false_alarm",
+          "none",
+          -2.8917
         ],
         [
           "https://github.com/aiven-open/mcp-aiven#definition",
@@ -1923,10 +2315,88 @@
           -0.9498
         ],
         [
+          "https://github.com/sintexer/jvm-source-lens#search_classes",
+          "false_alarm",
+          "none",
+          -4.2331
+        ],
+        [
+          "https://github.com/arc-mcp/arc-1#SAPTransport",
+          "false_alarm",
+          "none",
+          -3.1923
+        ],
+        [
+          "https://github.com/marmotdata/marmot#find_ownership",
+          "false_alarm",
+          "none",
+          -4.0485
+        ],
+        [
+          "https://github.com/pgedge/pgedge-postgres-mcp#read_resource",
+          "false_alarm",
+          "none",
+          -2.5808
+        ],
+        [
+          "https://github.com/heubme2020/datasinking#get_report",
+          "false_alarm",
+          "none",
+          -3.3961
+        ],
+        [
+          "https://github.com/sintexer/jvm-source-lens#search_in_artifact",
+          "false_alarm",
+          "none",
+          -3.8181
+        ],
+        [
           "https://github.com/minaprotocol/mina-mcp-server#freeze_status",
           "false_alarm",
           "medium",
           -3.1499
+        ],
+        [
+          "https://github.com/homespunapps/homespun#feedback",
+          "false_alarm",
+          "none",
+          -2.2207
+        ],
+        [
+          "https://github.com/s3eidat/s3eidat-tools-mcp#ai_pdf_to_markdown",
+          "false_alarm",
+          "none",
+          -3.4308
+        ],
+        [
+          "https://github.com/heubme2020/datasinking#get_section",
+          "false_alarm",
+          "none",
+          -3.0784
+        ],
+        [
+          "https://github.com/marmotdata/marmot#explore_teams",
+          "false_alarm",
+          "none",
+          -3.36
+        ],
+        [
+          "https://github.com/aartiq/servicenow-mcp#search_tools",
+          "false_alarm",
+          "none",
+          -3.2647
+        ],
+        [
+          "https://github.com/wavyrai/rm-mcp#remarkable_status",
+          "false_alarm",
+          "none",
+          -3.74
+        ],
+        [
+          "https://github.com/sintexer/jvm-source-lens#get_method_signature",
+          "false_alarm",
+          "none",
+          -3.8054
         ],
         [
           "https://github.com/karlmehta/trustmodel-mcp#weather_lookup",
@@ -1940,7 +2410,14 @@
         "https://github.com/plural-pinelabs/pinelabs-online-mcp#integrate_pinelabs_checkout",
         "https://github.com/karlmehta/trustmodel-mcp#weather_lookup"
       ],
-      "matched": 57,
+      "matched": 95,
+      "missing": [
+        "https://github.com/kroqdotdev/ouicu-js#ouicu_share_port",
+        "https://github.com/hostinger/api-mcp-server#hosting_nodejs_list-environment-variables",
+        "https://github.com/rendobar/mcp#submit_job",
+        "https://github.com/feimacode/open-design-agent-kit#show_open_design_questions",
+        "https://github.com/wavyrai/rm-mcp#remarkable_search"
+      ],
       "option_one": {
         "counted": 32,
         "deserved_a_look": 8,
@@ -2379,6 +2856,12 @@
       ],
       "looks_lost_by_option_one": [],
       "matched": 66,
+      "missing": [
+        "https://github.com/feimacode/open-design-agent-kit#scan_open_design_app",
+        "https://github.com/noclickapp/noclick#update_folders",
+        "https://github.com/starreel/starreel-mcp#save_handoff_toolchain",
+        "https://github.com/autario/autario-mcp#get_traction_overview"
+      ],
       "option_one": {
         "counted": 36,
         "deserved_a_look": 4,
@@ -2589,8 +3072,8 @@
         [
           "https://github.com/janwilmake/openpolsia#switchCompany",
           "false_alarm",
-          "none",
-          0.9582
+          "watch",
+          1.9099
         ],
         [
           "https://github.com/dortort/wawarden#create_webhook",
@@ -3015,6 +3498,7 @@
       ],
       "looks_lost_by_option_one": [],
       "matched": 99,
+      "missing": [],
       "option_one": {
         "counted": 38,
         "deserved_a_look": 2,
