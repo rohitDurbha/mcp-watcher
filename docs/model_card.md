@@ -185,6 +185,21 @@ The rule changes of December 12 cleared 235 live flags, and that exposed a flaw 
 
 Every number in the table above came out the same, because the earlier run had read the flags from before the rule changes. Sample A changed in one place only, which is the baseline at draw time. The cache holds 95 of its 100 tools, where the published flags had held only 57, and every tool that had fallen out was a false alarm. Its precision at draw time is therefore 11 of 95, or 12 percent with an interval of 7 to 20 percent. The 19 percent quoted for sample A in the step 2 tables came from the 57 tools still published then, and it overstated the starting point. Sample A is a development set, so this changes no exit criterion, and no choice was made from it.
 
+## Two choices for medium flags on development data
+
+The open choice in Phase 7 is what to do with medium flags. A medium flag comes either from rule evidence at medium or from low rule evidence that the classifier lifted to medium. The script `research/medium_options.py` splits the two and reports four policies side by side, with raw output in `docs/results/phase7_medium_options.json`. It reuses the second stage verdicts saved by the option one run of December 13, so no encoder was needed and nothing was trained again. It reads only the development samples A and dev, and it refuses sample B, which stays untouched until a policy is frozen.
+
+| Policy | Sample A, 95 tools | December development sample, 99 tools | Real attacks | Curated benign false positives |
+|---|---|---|---|---|
+| First stage now | 10 of 36 (16% to 44%) | 2 of 41 (1% to 16%) | 13 of 16 | 1 of 528 |
+| No lift, first stage only | 10 of 17 (36% to 78%) | 2 of 11 (5% to 48%) | 13 of 16 | 1 of 528 |
+| Option one | 10 of 31 (19% to 50%) | 2 of 27 (2% to 23%) | 12 of 16 | 0 of 528 |
+| Option one with no lift | 10 of 15 (42% to 85%) | 2 of 6 (10% to 70%) | 12 of 16 | 0 of 528 |
+
+The classifier lifted 19 tools to medium in sample A and 30 in the development sample. Not one of those 49 tools deserved a look, and no real attack depends on the lift. Dropping the lift therefore removes only false alarms on both development samples, and it keeps every tool that deserved a look. The benchmark repositories were extracted again on December 14 from their current commits, and that extraction held 528 curated benign test tools against 535 on December 13.
+
+These numbers come from development data, so they guide the choice and do not measure it. The real attack column was read before any choice was made, and the plan says so wherever the choice is recorded. Every policy here still counts fewer than 14 of the 16 real attacks, so the recall part of the exit criteria stays missed whichever option is chosen.
+
 ## Comparison with earlier work
 
 A 2026 study trained classifiers on MCPTox and reported perfect binary scores, while noting that the task might be too easy and that paraphrases were added before splitting. This project avoids those issues by testing only on real attacks that were never used for training, by grouping splits by repository and attack family, by measuring generalization to unseen attack families, and by reviewing its own flags on live data.

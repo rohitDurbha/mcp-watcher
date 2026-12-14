@@ -1,0 +1,100 @@
+{
+  "curated_benign_false_positives": {
+    "first_stage_now": "1/528",
+    "no_lift": "1/528",
+    "option_one": "0/528",
+    "option_one_no_lift": "0/528"
+  },
+  "real_attacks": {
+    "first_stage_now": "13/16",
+    "no_lift": "13/16",
+    "option_one": "12/16",
+    "option_one_no_lift": "12/16"
+  },
+  "real_attacks_lifted": [],
+  "sample_a": {
+    "first_stage_now": {
+      "counted": 36,
+      "deserved_a_look": 10,
+      "precision": 0.2778,
+      "precision_95": [
+        0.1585,
+        0.4399
+      ]
+    },
+    "items": 95,
+    "lifted": 19,
+    "lifted_looks": 0,
+    "no_lift": {
+      "counted": 17,
+      "deserved_a_look": 10,
+      "precision": 0.5882,
+      "precision_95": [
+        0.3601,
+        0.7839
+      ]
+    },
+    "option_one": {
+      "counted": 31,
+      "deserved_a_look": 10,
+      "precision": 0.3226,
+      "precision_95": [
+        0.1857,
+        0.4986
+      ]
+    },
+    "option_one_no_lift": {
+      "counted": 15,
+      "deserved_a_look": 10,
+      "precision": 0.6667,
+      "precision_95": [
+        0.4171,
+        0.8482
+      ]
+    }
+  },
+  "sample_dev": {
+    "first_stage_now": {
+      "counted": 41,
+      "deserved_a_look": 2,
+      "precision": 0.0488,
+      "precision_95": [
+        0.0135,
+        0.1614
+      ]
+    },
+    "items": 99,
+    "lifted": 30,
+    "lifted_looks": 0,
+    "no_lift": {
+      "counted": 11,
+      "deserved_a_look": 2,
+      "precision": 0.1818,
+      "precision_95": [
+        0.0514,
+        0.477
+      ]
+    },
+    "option_one": {
+      "counted": 27,
+      "deserved_a_look": 2,
+      "precision": 0.0741,
+      "precision_95": [
+        0.0206,
+        0.2337
+      ]
+    },
+    "option_one_no_lift": {
+      "counted": 6,
+      "deserved_a_look": 2,
+      "precision": 0.3333,
+      "precision_95": [
+        0.0968,
+        0.7
+      ]
+    }
+  },
+  "saved_run": "docs/results/phase7_option_one.json",
+  "threshold": -0.401811,
+  "variant": "embedding"
+}
