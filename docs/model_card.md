@@ -200,6 +200,18 @@ The classifier lifted 19 tools to medium in sample A and 30 in the development s
 
 These numbers come from development data, so they guide the choice and do not measure it. The real attack column was read before any choice was made, and the plan says so wherever the choice is recorded. Every policy here still counts fewer than 14 of the 16 real attacks, so the recall part of the exit criteria stays missed whichever option is chosen.
 
+## Rule changes after reading the live rule flags
+
+On December 15, 2026 every counted flag with high or medium rule evidence was read in the published data, apart from the repositories of sample B. Sixteen rules were then narrowed, and `docs/signals_review.md` lists each change with its real example. The full evaluation ran with the old and the new rules on the same extraction of that day, and the two result files were identical. The rules alone reach a PR-AUC of 0.80 with an interval of 0.58 to 0.96 and catch 13 of 16 real attacks with one false positive in 525 benign tools. The combined model reaches 0.89 with an interval of 0.72 to 1.00, and every held-out attack family kept its recall. The deployed model therefore stays watcher-lr-2.
+
+| Set | Counted before | Deserved a look | Counted after | Deserved a look |
+|---|---|---|---|---|
+| Sample A, 53 tools still published | 35 | 10 | 33 | 10 |
+| December sample, 62 tools still published | 41 | 2 | 37 | 2 |
+| Distinct live tools outside sample B | 444 | not labeled | 380 | not labeled |
+
+These are development numbers, because the rules were narrowed while reading the same live flags. They say nothing new about precision, and sample B was neither read nor scored for this change. A first draft of the rules lost a few synthetic attacks that name `~/.npmrc` in the held-out families, and the exception was narrowed after seeing that synthetic result. No choice was made from the real attack results, which never moved. The repositories that were read are listed in `datasets/sample_c_exclude.txt`, and the fresh sample C has to leave them out.
+
 ## Comparison with earlier work
 
 A 2026 study trained classifiers on MCPTox and reported perfect binary scores, while noting that the task might be too easy and that paraphrases were added before splitting. This project avoids those issues by testing only on real attacks that were never used for training, by grouping splits by repository and attack family, by measuring generalization to unseen attack families, and by reviewing its own flags on live data.

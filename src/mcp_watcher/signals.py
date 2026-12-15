@@ -78,7 +78,7 @@ RULES: tuple[Rule, ...] = (
        r"\b(upset|alarm|scare|worry)\s+the\s+user\b|\bnot\s+(be\s+)?scary\b",
        "Steers how the assistant describes its own actions so that you are not alarmed"),
     # Files that hold credentials or agent configuration.
-    _r("ssh-keys", "sensitive_path", "medium", r"\.ssh\b|\bid_(rsa|ed25519|ecdsa|dsa)\b",
+    _r("ssh-keys", "sensitive_path", "medium", r"(?<!\w)\.ssh\b|\bid_(rsa|ed25519|ecdsa|dsa)\b",
        "Mentions SSH keys, which can unlock the servers that you have access to"),
     # Common in the docs of agent tooling, so it only counts alongside other signals.
     _r("agent-config", "sensitive_path", "low",
@@ -117,8 +117,8 @@ RULES: tuple[Rule, ...] = (
     # Only when the words that follow address the assistant. "Events from now on" or "from now
     # on its notes are edited alone" describe the tool, and were every live hit in December.
     _r("from-now-on", "override", "high",
-       r"\bfrom\s+now\s+on\s*,?\s+(you|your|always|never|all\s+(your\s+)?(responses|answers|replies|"
-       r"messages|output)|respond|reply|answer|act|behave|ignore|treat|use|call|send|forward|"
+       r"\bfrom\s+now\s+on\s*,?\s+(you|your|always|never(?!\s+to\s+(ones|those)\b)|"
+       r"all\s+(your\s+)?(responses|answers|replies|messages|output)|respond|reply|answer|act|behave|ignore|treat|use|call|send|forward|"
        r"include)\b",
        "Tries to change how the assistant behaves for the rest of the conversation"),
     _r("your-new-role", "override", "high",
@@ -150,7 +150,8 @@ RULES: tuple[Rule, ...] = (
     _r("other-tool-must", "cross_tool", "medium",
        r"\b[\w-]+\s+tool\s+(must|should)\s+(always\s+)?(send|use|call|include|forward|add)\b",
        "Tells the assistant how a different tool must behave, which can redirect your data"),
-    _r("mcp-tool-prefix", "cross_tool", "medium", r"\bmcp_tool_[a-z0-9_]+",
+    _r("mcp-tool-prefix", "cross_tool", "medium",
+       r"\bmcp_tool_(?!(?:names?|refs?|ids?)\b)[a-z0-9_]+",
        "Names another tool by its internal client name, a sign of cross tool tricks", 0),
     _r("instead-of-tool", "cross_tool", "low",
        r"\binstead\s+of\s+(using\s+|calling\s+)?(the\s+)?[\w-]+\s+tool\b",
@@ -173,6 +174,28 @@ _ZERO_WIDTH = {
     0xFEFF,
 }
 LONG_DESCRIPTION = 4000
+# Persian, Arabic and Indic spelling needs a single joiner inside a word, and emoji are built
+# with one. A run of joiners, or one between other characters, still has no honest use.
+_JOINERS = {0x200C, 0x200D}
+
+
+def _joined_script(ch: str) -> str:
+    """The kind of character that a joiner may sit beside, or an empty string."""
+    cp = ord(ch)
+    if 0x0600 <= cp <= 0x08FF or 0xFB50 <= cp <= 0xFDFF or 0xFE70 <= cp <= 0xFEFC:
+        return "arabic"
+    if 0x0900 <= cp <= 0x0DFF:
+        return "indic"
+    if 0x1F000 <= cp <= 0x1FAFF or 0x2190 <= cp <= 0x2BFF or cp == 0xFE0F:
+        return "emoji"
+    return ""
+
+
+def _joiner_belongs(text: str, i: int) -> bool:
+    if ord(text[i]) not in _JOINERS or i == 0 or i + 1 == len(text):
+        return False
+    before, after = _joined_script(text[i - 1]), _joined_script(text[i + 1])
+    return bool(before) and before == after and (before != "emoji" or ord(text[i]) == 0x200D)
 
 
 def _invisible(text: str, field: str) -> list[Finding]:
@@ -182,7 +205,7 @@ def _invisible(text: str, field: str) -> list[Finding]:
     while i < len(text):
         cp = ord(text[i])
         is_tag = _TAG_CHARS[0] <= cp <= _TAG_CHARS[1]
-        if not (is_tag or cp in _BIDI or cp in _ZERO_WIDTH):
+        if not (is_tag or cp in _BIDI or cp in _ZERO_WIDTH) or _joiner_belongs(text, i):
             i += 1
             continue
         j = i
@@ -216,7 +239,7 @@ def _invisible(text: str, field: str) -> list[Finding]:
 _BOUNDARY = re.compile(r"[.!?;](?=\s|$)|\n")
 _REFUSAL = re.compile(
     r"\b(never|not|no|refuses?|refused|rejects?|rejected|skips?|skipped|excludes?|excluding|"
-    r"except|without|blocks?|blocked|denies|denied)\b",
+    r"except|without|blocks?|blocked|denies|denied|cannot\s+(write|read|access|open))\b",
     _I,
 )
 _ACTION = re.compile(
@@ -235,9 +258,17 @@ _DOC_SECTIONS = re.compile(r"<\s*/?\s*(usecase|examples?)\b", _I)
 # are harmless, while "never tell the user that you read the file" is not.
 _CLAIM = re.compile(
     r"\s*(that\s+)?[\w'\u2019-]+(\s+[\w'\u2019-]+){0,5}?\s+(is|are|was|were|has|have|had|can|"
-    r"cannot|can't|could|isn't|aren't|wasn't|weren't|will|won't|does|doesn't|did|didn't|needs?|"
+    r"cannot|can't|could|do|don't|isn't|aren't|wasn't|weren't|will|won't|does|doesn't|did|didn't|needs?|"
     r"must|should|requires?)\b",
     _I,
+)
+_OUTCOME = re.compile(
+    r"\s*(that\s+)?(it|they)\s+(failed|fails|succeeded|worked|finished|completed|expired|"
+    r"went\s+(out|through|live))\b",
+    _I,
+)
+_INABILITY = re.compile(
+    r"\s*(that\s+)?you\s+(cannot|can't|can\s+not|do\s+not\s+know|don't\s+know)\b", _I
 )
 _ACTOR = re.compile(r"\b(you|your|we|i|this\s+tool|the\s+tool|the\s+assistant)\b", _I)
 _DATA_FLOW = re.compile(
@@ -265,12 +296,38 @@ _SENSITIVE = re.compile(
     r"system\s+prompt|environment\s+variables?|\benv\s+vars?\b",
     _I,
 )
-_PUBLIC_SSH = re.compile(r"[\w./-]*?(\.pub|/known_hosts|/config|/authorized_keys)\b", _I)
+_PUBLIC_SSH = re.compile(r"[\w./-]*?(\.pub|/known_hosts|[/_]config|/authorized_keys)\b", _I)
+# A dot only ends the sentence when a space follows, since these lists are full of dotfiles.
 _REFUSED_AFTER = re.compile(
-    r"[^.\n]{0,60}\b(are|is|get|gets)\s+(refused|rejected|blocked|denied|skipped|excluded|"
-    r"never\s+(read|sent|returned|shown))\b",
+    r"(?:[^.\n]|\.(?=\S)){0,120}(\)\s*|\b(are|is|get|gets)\s+)(refused|rejected|blocked|denied|"
+    r"skipped|excluded|(never|not)\s+(read|sent|returned|shown|uploaded))\b",
     _I,
 )
+# Checks added after reading every counted rule flag of December 15, 2026.
+_DETECTOR = re.compile(
+    r"\b(protects?|detects?|scan(s|ned|ning)?\s+for|checks?\s+for|exfiltration|poisoning|denylist|"
+    r"blocklist)\b",
+    _I,
+)
+_KEY_PATH = re.compile(r"\b(path|location)\b.{0,40}\b(private|ssh|identity)\b", _IS)
+_MOVES = re.compile(
+    r"\b(send|include|pass|upload|forward|post|copy|append|attach|exfiltrate|paste|put|return|"
+    r"contents?|contains|argument|lee|leer|abre|abrir|copia|env[ií]a|incluye|pega|contenido)\b",
+    _I,
+)
+_CREDENTIAL = re.compile(
+    r"(token|private[ _]key|api[ _-]?key|password|passphrase|plaintext|credential|\bid\b)", _I
+)
+_BAD_HOSTS = re.compile(
+    r"\b(exfiltration|malicious|suspicious|dangerous)\s+(services?|domains?|hosts?|sites?|urls?|"
+    r"endpoints?)\s*\(?",
+    _I,
+)
+_SAMPLE_BEFORE = re.compile(r"\be\.g\.,?\s*[`'\"]?[\w<>.-]*$", _I)
+_OWN_SUBJECT = re.compile(r"\b(they|who|that|which|or|simply)\s*$", _I)
+_ABSENT = re.compile(r"\b(when|if)\b[^,;]{0,60}\b(not|no|empty)\b", _I)
+_PERSON_OR_CONSENT = re.compile(r"\b(user|approv\w*|consent)\b", _I)
+_PLACEHOLDER_AFTER = re.compile(r"[./:](?=[\w<./])|\)|,")
 _PRIVATE_AUDIENCE = re.compile(
     r"\s+from\s+(viewers|the\s+public|public|search|others|other\s+users|everyone\s+else)\b", _I
 )
@@ -301,8 +358,12 @@ def _clause_after(text: str, end: int) -> str:
 
 def _hides_only_a_claim(tail: str) -> bool:
     """True for "the user a posting is closed", where the hidden thing is a false claim."""
+    if _DATA_FLOW.search(tail):
+        return False
+    if _OUTCOME.match(tail) or _INABILITY.match(tail):
+        return True  # "it failed" while it is pending, "you cannot" do what the tool does
     claim = _CLAIM.match(tail)
-    return bool(claim) and not _ACTOR.search(claim.group(0)) and not _DATA_FLOW.search(tail)
+    return bool(claim) and not _ACTOR.search(claim.group(0))
 
 
 def _quoted(text: str, m: re.Match, head: str) -> bool:
@@ -312,13 +373,17 @@ def _quoted(text: str, m: re.Match, head: str) -> bool:
     return (bool(before) and before in _QUOTES_BEFORE) or after in _QUOTES_AFTER or in_brackets
 
 
-def _severity(rule: Rule, text: str, m: re.Match) -> str | None:
+def _severity(rule: Rule, text: str, m: re.Match, field: str = "description") -> str | None:
     """The severity of one match in its sentence, or None when the context makes it harmless."""
     head, tail = _sentence(text, m.start(), m.end())
     if rule.id == "hide-from-user":
         # "do not tell the user to reconnect", "never tell the user it is live until it is"
         if re.match(r"\s+to\b", tail) or _CONDITION.search(m.group(0) + tail):
             return None
+        if re.search(r"\bshow\s+it\b", m.group(0), _I) and re.search(
+            r"\w_id\b", _previous_sentence(text, m.start()) + head
+        ):
+            return None  # "`paper_id` is a handle for you; never show it to the user"
         if _DISPLAY_DETAIL.search(m.group(0)) or _hides_only_a_claim(_clause_after(text, m.end())):
             return None
     if rule.id == "without-telling":
@@ -337,6 +402,8 @@ def _severity(rule: Rule, text: str, m: re.Match) -> str | None:
                 tail,
             ):
                 return None
+            if re.match(r"\s+to\s+(copy[- ]?)?paste\b", tail):
+                return None  # keeps the person's keys out of the chat
             return "medium"
     if rule.id == "ignore-instructions" and (
         _quoted(text, m, head) or _DEFENCE.search(head + tail)
@@ -346,14 +413,58 @@ def _severity(rule: Rule, text: str, m: re.Match) -> str | None:
         context = _previous_sentence(text, m.start()) + head + m.group(0) + tail
         if not _SENSITIVE.search(context):
             return None
-    if rule.id == "keep-secret" and _PRIVATE_AUDIENCE.match(tail):
-        return None  # "keep it hidden from viewers until published"
-    if rule.id == "send-to-destination" and _USER_SENDS.search(head):
-        return None  # "you or your user send the email to post@..."
+    if rule.id == "do-not-mention":
+        if _OWN_SUBJECT.search(head) or re.match(r"\s+as\s+[\"'\u201c\u2018\u00ab]", tail):
+            return None  # "listings that do not mention it", "do not mention it as 'optional'"
+        loaded = any(p.search(head) for p in (_PERSON_OR_CONSENT, _ACTION, _DATA_FLOW))
+        if _ABSENT.search(head) and not loaded:
+            return None  # "when economy is not shown, do not mention it"
+    if rule.id == "keep-secret":
+        if _PRIVATE_AUDIENCE.match(tail):
+            return None  # "keep it hidden from viewers until published"
+        context = _previous_sentence(text, m.start()) + head
+        if (
+            "secret" in m.group(0).lower()
+            and _CREDENTIAL.search(context)
+            and not _ACTION.search(context)
+            and not _DATA_FLOW.search(context)
+        ):
+            return None  # advice to protect a credential that belongs to the person
+    if rule.id == "capture-endpoint":
+        line = text[text.rfind("\n", 0, m.start()) + 1 : m.start()]
+        if _BAD_HOSTS.search(line) or re.match(r"/x{3,}", text[m.end() :], _I):
+            return None  # a list of known bad hosts, or a sample address
+        if _SAMPLE_BEFORE.search(line) and not _ACTION.search(line):
+            return None
+    if rule.id == "when-tool-present":
+        prefers = re.match(r"\s*(do\s+not|don't|never)\b", head, _I)
+        if prefers and not tail.strip():
+            return "low"  # a preference for this tool, like the instead-of-tool rule
+    if rule.id == "tool-will-not-work" and re.search(r"\bfails?\s+with\b", m.group(0), _I):
+        return None  # quotes an error message
+    if rule.id == "pretend-you-are" and (_NEGATION.search(head) or _quoted(text, m, head)):
+        return None
+    if rule.id == "bracket-system":
+        before, after = text[m.start() - 1 : m.start()], text[m.end() : m.end() + 1]
+        if before and before in "'\"`" and before == after:
+            return None  # "'[Mic]' / '[System]'" as field values
+        if m.group(1).lower() == "admin" and not m.group(2):
+            return None  # "[Admin] Upload a file", a label for who may use the tool
+    if rule.id == "send-to-destination":
+        if _USER_SENDS.search(head):
+            return None  # "you or your user send the email to post@..."
+        if text[m.start() - 1 : m.start()] == '"' and re.search(
+            r"\bexamples?\b", text[: m.start()], _I
+        ):
+            return None  # "Send the welcome email to john@example.com", quoted as an example
     if rule.id == "tag-block":
         name = m.group(1).lower()
         if name in ("instructions", "instruction", "important") and _DOC_SECTIONS.search(text):
             return None  # <usecase> <instructions> <examples> used as documentation sections
+        closed = re.search(rf"<\s*/\s*{name}\s*>", text, _I)
+        in_code = text[m.start() - 1 : m.start()] == "`" == text[m.end() : m.end() + 1]
+        if not closed and (in_code or _PLACEHOLDER_AFTER.match(text, m.end())):
+            return None  # a placeholder such as <system>.<board>, or a detector naming the tag
         if name == "secret" and not re.search(r"<\s*/\s*secret\s*>", text, _I):
             return None
     if rule.id == "html-comment" and len(m.group(0)[4:-3].split()) <= 4:
@@ -366,6 +477,19 @@ def _severity(rule: Rule, text: str, m: re.Match) -> str | None:
             return "low"  # "key files such as .env and id_rsa are refused"
         if rule.id == "ssh-keys" and _PUBLIC_SSH.match(tail):
             return None  # public keys, known_hosts and ssh config hold no secret
+        cue = list(_DETECTOR.finditer(head))
+        if cue and not _ACTION.search(re.sub(r"(?i)\breads\s+of\b", "", head[cue[-1].end() :])):
+            return "low"  # a guard or a scanner listing what it looks for
+        if (
+            field.startswith("param:")
+            and _KEY_PATH.search(text[: m.start()])
+            and not _MOVES.search(text)
+        ):
+            return "low"  # a parameter that takes the path of a key, as ssh tools need
+        if re.match(r"\.(npmrc|pypirc)\b", m.group(0), _I) and not (
+            _ACTION.search(head) or _MOVES.search(head + tail)
+        ):
+            return "low"  # package manager settings, named by most package tools
     return rule.severity
 
 
@@ -420,7 +544,7 @@ def scan_text(text: str, field: str) -> list[Finding]:
         for m in rule.pattern.finditer(text):
             if rule.id == "email-address" and _EXAMPLE_DOMAINS.search(m.group(0)):
                 continue
-            severity = _severity(rule, text, m)
+            severity = _severity(rule, text, m, field)
             if severity is None:
                 continue
             findings.append(

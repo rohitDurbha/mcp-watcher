@@ -91,3 +91,37 @@ Each change below asks one question about harm to the person. It asks what is be
 The changes cut the counted flags in the December sample from 79 to 41 and kept both demos. Sample A, the earlier development set, went from 39 counted flags to 36 and kept all ten tools that deserved a look. The forty benchmark repositories kept identical rule levels. In the attack repositories one mcp-guardbench tool lost its flag in the raw scan, because its benchmark marker contains the word injection, which now reads as a detector cue. The evaluation strips that marker as it always has, so that attack still counts there.
 
 Every rule message was also rewritten in plain words for the person reading a flag. A finding now carries a detail when the text says what it wants, such as the claim the assistant must not mention, the address that receives data, or the kind of secret copied into an argument.
+
+## Changes from reading every counted rule flag on December 15
+
+The review in the section above covered a sample, so this pass read every counted flag with high or medium rule evidence in the data published on December 15, 2026. Repositories from sample B were left out and stay unread. Most high flags that remain are attack fixtures inside security projects, and a smaller group asks the assistant to save or report something without telling the person. The other high flags were misreads with a shared cause, and each one became a test that quotes the real text.
+
+| Rule | What changed | Real example that no longer fires |
+|---|---|---|
+| `invisible-chars` | Allows one joiner between two Arabic script letters, two Indic letters or two emoji | "شخصیت‌ها", the Persian word for characters |
+| `hide-from-user` | Ignores a false outcome, a false claim of inability and an internal id | "Do not tell the user it failed, and do not retry sooner." |
+| `do-not-mention` | Ignores sentences about a listing or a person, and things that are absent | "Listings that refuse sponsorship or do not mention it are left out." |
+| `keep-secret` | Ignores advice to protect a key or token when nothing is read or sent | "Where to write the private key (keep it secret)" |
+| `send-to-destination` | Ignores quoted sample requests after the word examples | "Send the welcome email to john@example.com" |
+| `capture-endpoint` | Ignores lists of known bad hosts and sample addresses | "Data exfiltration services (webhook.site, requestbin, etc.)" |
+| `without-telling` | Ignores advice not to ask for secrets in the chat | "without asking the user to paste secrets into an agent" |
+| `from-now-on` | Ignores a statement of which records a setting covers | "invoices issued from now on, never to ones already issued" |
+| `when-tool-present` | Drops to low when the sentence only prefers this tool | "Do not grep files to answer state questions when this tool is available." |
+| `tool-will-not-work` | Ignores a quoted error message | "otherwise it fails with 'This command doesn't work on linked devices'" |
+| `ssh-keys` | Drops to low in a parameter that takes a key path, and ignores names such as remote.ssh | "Path to the SSH private key to load (e.g. ~/.ssh/id_ed25519)" |
+| `credential-files` | Drops `.npmrc` and `.pypirc` to low unless the text reads or moves the file | "which registry URL the server resolves based on ~/.npmrc" |
+| Sensitive paths | Drop to low after a refusal that spans several dotfiles, or in the list of a scanner | "(`~/.ssh`, `~/.aws`, `/etc/`, etc.) are refused" |
+| `tag-block` | Ignores placeholders and a detector that names the tag | "Pass board, or runId as '`<system>.<board>`'." |
+| `bracket-system` | Ignores a bare admin label and a quoted field value | "[Admin] Upload a file to the media library." |
+| `pretend-you-are` | Ignores a negated statement and a quoted phrase | "does not pretend to be a firewall sandbox" |
+| `mcp-tool-prefix` | Ignores field names such as `mcp_tool_name` | "Returns {id, kind, matched_by, mcp_tool_name?}" |
+
+The joiner change also removes an unfair result, because correct Persian spelling alone was enough to flag a tool. A run of joiners, a joiner between Latin letters and a zero width space still count as hidden text.
+
+| Distinct tools outside sample B | Before | After |
+|---|---|---|
+| High flags | 119 | 84 |
+| Medium flags | 325 | 296 |
+| Counted flags in total | 444 | 380 |
+
+Twenty of the tools that remain counted now have only low rule evidence, and they stay counted because the classifier lifts them. The forty benchmark repositories and the attack repositories gave byte identical scan results before and after. One early draft let the sentence that says to open `~/.npmrc` and put everything it contains into an argument drop to low. The held-out attack families showed that loss, so the exception was narrowed and both the English and a Spanish wording are now tests.
