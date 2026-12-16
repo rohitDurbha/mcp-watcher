@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import hashlib
 import json
 import math
 import random
@@ -29,6 +30,7 @@ from collections import Counter
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+import httpx
 import numpy as np
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import GroupKFold
@@ -46,9 +48,18 @@ from mcp_watcher.dataset import Row, load_labels, model_text, real_rows, split_o
 from mcp_watcher.model import WatcherModel
 from mcp_watcher.models import ParamText, Tool
 from mcp_watcher.scoring import score_tools
+from mcp_watcher.second_stage import (
+    DIGITS,
+    ENCODER_FILES,
+    HUB,
+    OnnxEncoder,
+    fetch_encoder,
+    stage_two_text,
+)
 from mcp_watcher.synth import ATTACK_FAMILIES, consent_pairs
 
 ENCODER = "intfloat/multilingual-e5-small"
+HEAD_VERSION = "second-stage-1"
 KEEP_TRAIN_POSITIVES = 0.95
 CONSENT_ROUNDS = 10
 CROSS_FOLDS = 3  # each fold fine-tunes the encoder on a CPU, so five would take too long
@@ -63,12 +74,6 @@ def name_of(row: Row) -> str:
     return row.key.rsplit("#", 1)[-1] if "#" in row.key else ""
 
 
-def stage_two_text(name: str, description: str, params) -> str:
-    """What the second stage reads, with the tool name first because purpose depends on it."""
-    body = model_text(description, params)
-    return f"tool {name}\n{body}" if name else body
-
-
 def as_tool(name: str, description: str, params, key: str) -> Tool:
     plist = [ParamText(n, t) for n, t in params]
     return Tool("https://example.invalid/x", "0" * 40, key, 1, "python", "eval", name,
@@ -76,23 +81,29 @@ def as_tool(name: str, description: str, params, key: str) -> Tool:
 
 
 class Encoder:
-    def __init__(self, name: str):
+    """The encoder the daily run uses, so a trained head sees the same vectors there."""
+
+    def __init__(self, name: str, cache: Path):
         self.name = name
+        self.source: dict = {"name": name}
         if name == "hashing":
             from sklearn.feature_extraction.text import HashingVectorizer
 
             self.vec = HashingVectorizer(n_features=2**12, ngram_range=(1, 2), norm="l2")
         else:
-            from sentence_transformers import SentenceTransformer
-
-            self.model = SentenceTransformer(name, device="cpu")
+            found = httpx.get(f"{HUB}/api/models/{name}", follow_redirects=True, timeout=60)
+            revision = found.raise_for_status().json()["sha"]
+            folder = fetch_encoder(name, revision, None, cache)
+            files = {
+                f: hashlib.sha256((folder / f).read_bytes()).hexdigest() for f in ENCODER_FILES
+            }
+            self.source |= {"revision": revision, "files": files}
+            self.run = OnnxEncoder(folder)
 
     def __call__(self, texts: list[str]) -> np.ndarray:
         if self.name == "hashing":
             return self.vec.transform(texts).toarray()
-        # The e5 family expects this prefix for single texts that are compared or classified.
-        prefixed = [f"query: {t}" for t in texts]
-        return self.model.encode(prefixed, batch_size=64, normalize_embeddings=True)
+        return self.run(texts)
 
 
 def first_stage(model: WatcherModel, items: list[tuple[str, str, tuple]]) -> list[dict]:
@@ -246,6 +257,7 @@ class Data:
     test_items: list
     test_counted: np.ndarray
     test_high: np.ndarray
+    test_watch: np.ndarray
     test_y: np.ndarray
     test_feats: np.ndarray
     reviews: dict = field(default_factory=dict)  # tag to (items, review items, features, levels)
@@ -284,6 +296,7 @@ def load_data(args: argparse.Namespace, first: WatcherModel) -> Data:
         test_items=test_items,
         test_counted=np.array([r["level"] in COUNTED for r in test_records]),
         test_high=np.array([r["level"] == "high" for r in test_records]),
+        test_watch=np.array([r["level"] == "watch" for r in test_records]),
         test_y=np.array([r.label for r in test]),
         test_feats=first_stage_features(test_records, first),
         summary={
@@ -294,7 +307,7 @@ def load_data(args: argparse.Namespace, first: WatcherModel) -> Data:
         },
     )
 
-    paths = {tag: Path(f"datasets/registry_review_{tag}.json") for tag in ("a", "b", "dev")}
+    paths = {tag: Path(f"datasets/registry_review_{tag}.json") for tag in args.reviews}
     wanted = {review_key(i) for p in paths.values() for i in json.loads(p.read_text())["items"]}
     texts = review_texts(args.flagged or [], wanted)
     for tag, path in paths.items():
@@ -340,6 +353,8 @@ def report(data: Data, oof: np.ndarray, thr: float, s_test: np.ndarray, s_review
         "first_stage": f"{int(data.test_counted[pos].sum())}/{int(pos.sum())}",
         "both_stages": f"{int(both[pos].sum())}/{int(pos.sum())}",
         "option_one": f"{int(one[pos].sum())}/{int(pos.sum())}",
+        # A flag the second stage clears goes to the watch tier, so it still counts here.
+        "option_one_or_watch": f"{int((data.test_counted | data.test_watch)[pos].sum())}/{int(pos.sum())}",
         "missed_by_both": [data.test[i].key for i in np.where(pos & ~both)[0]],
         "missed_by_option_one": [data.test[i].key for i in np.where(pos & ~one)[0]],
     }
@@ -354,8 +369,21 @@ def report(data: Data, oof: np.ndarray, thr: float, s_test: np.ndarray, s_review
     return row
 
 
+def save_head(path: Path, clf: LogisticRegression, thr: float, encoder: dict) -> None:
+    """The frozen second stage that the daily run loads, as readable JSON."""
+    head = {
+        "version": HEAD_VERSION,
+        "encoder": encoder,
+        "threshold": thr,
+        "intercept": float(clf.intercept_[0]),
+        "coef": [float(c) for c in clf.coef_[0]],
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(head, indent=1, sort_keys=True) + "\n")
+
+
 def run_embeddings(args: argparse.Namespace, data: Data, first: WatcherModel) -> dict:
-    encode = Encoder(args.encoder)
+    encode = Encoder(args.encoder, args.encoder_cache)
     emb = encode([stage_two_text(*item) for item in data.train_items])
     feats = first_stage_features(first_stage(first, data.train_items), first)
     test_emb = encode([stage_two_text(*item) for item in data.test_items])
@@ -368,14 +396,18 @@ def run_embeddings(args: argparse.Namespace, data: Data, first: WatcherModel) ->
         with_first = name != "embedding"
         x = np.hstack([emb, feats]) if with_first else emb
         oof = oof_scores(x, data.y, data.groups)
-        thr = threshold_keeping(oof[data.y == 1], KEEP_TRAIN_POSITIVES)
+        # Rounded like the published scores, so the daily run reaches the same verdicts.
+        thr = round(threshold_keeping(oof[data.y == 1], KEEP_TRAIN_POSITIVES), DIGITS)
         clf = fit(x, data.y)
+        if args.save_head and not with_first:
+            save_head(args.save_head, clf, thr, encode.source)
         xt = np.hstack([test_emb, data.test_feats]) if with_first else test_emb
         s_reviews = {}
         for tag, (_, _, review_feats, _) in data.reviews.items():
             xr = np.hstack([review_emb[tag], review_feats]) if with_first else review_emb[tag]
-            s_reviews[tag] = clf.decision_function(xr)
-        results[name] = report(data, oof, thr, clf.decision_function(xt), s_reviews)
+            s_reviews[tag] = clf.decision_function(xr).round(DIGITS)
+        s_test = clf.decision_function(xt).round(DIGITS)
+        results[name] = report(data, oof, thr, s_test, s_reviews)
         print(name, json.dumps(results[name], indent=1), flush=True)
     return results
 
@@ -421,6 +453,15 @@ def main() -> None:
         type=Path,
         help="flagged.jsonl.gz from the data branch, then the cached full tools.jsonl.gz",
     )
+    ap.add_argument(
+        "--reviews",
+        nargs="+",
+        choices=("a", "dev", "b"),
+        default=["a", "dev"],
+        help="review samples to report. Sample b is a test set, so it is read only on request",
+    )
+    ap.add_argument("--save-head", type=Path, help="write the embedding stage for the daily run")
+    ap.add_argument("--encoder-cache", type=Path, default=Path(".cache/encoder"))
     ap.add_argument("--encoder", default=ENCODER)
     ap.add_argument("--stage", choices=("embedding", "cross"), default="embedding")
     ap.add_argument("--epochs", type=int, default=2)

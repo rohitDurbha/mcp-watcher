@@ -12,6 +12,10 @@ on:
         description: "embedding for frozen embeddings, cross for a fine-tuned cross-encoder"
         required: false
         default: "embedding"
+      sample_b:
+        description: "Also score sample B, which is a test set. Use it once per frozen policy"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -28,11 +32,16 @@ jobs:
           python-version: "3.12"
           cache: pip
 
-      # The CPU build of torch is a fifth of the default download and is all the encoder needs.
+      # The same pinned libraries as the daily run, so both compute the same vectors.
       - name: Install
+        run: pip install -e ".[ml,context]" -c constraints.txt
+
+      # The CPU build of torch is a fifth of the default download and is all the encoder needs.
+      - name: Install the libraries for fine-tuning
+        if: github.event.inputs.stage == 'cross'
         run: |
           pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install -e ".[ml]" "sentence-transformers>=3,<6"
+          pip install "sentence-transformers>=3,<6"
 
       - name: Extract the benchmark and attack repositories
         run: |
@@ -57,13 +66,26 @@ jobs:
         env:
           ENCODER: ${{ github.event.inputs.encoder }}
           STAGE: ${{ github.event.inputs.stage }}
+          SAMPLE_B: ${{ github.event.inputs.sample_b }}
         run: |
           [[ "${STAGE:-embedding}" =~ ^(embedding|cross)$ ]] || { echo "unknown stage"; exit 1; }
+          REVIEWS="a dev"
+          if [ "$SAMPLE_B" = "true" ]; then REVIEWS="a dev b"; fi
           python research/second_stage.py --stage "${STAGE:-embedding}" --tools data/bench_tools.jsonl data/attack_tools.jsonl \
             --flagged data/flagged.jsonl.gz $( [ -f out/tools.jsonl.gz ] && echo out/tools.jsonl.gz ) --encoder "${ENCODER:-intfloat/multilingual-e5-small}" \
-            --out data/phase7_step2.json
+            --reviews $REVIEWS --save-head data/second-stage-1.json --out data/phase7_step2.json
           echo "### Second stage results" >> "$GITHUB_STEP_SUMMARY"
           echo '```json' >> "$GITHUB_STEP_SUMMARY"
           cat data/phase7_step2.json >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
           echo "RESULT_JSON $(jq -c . data/phase7_step2.json)"
+
+      - name: Keep the trained head and the results
+        uses: actions/upload-artifact@v4
+        with:
+          name: second-stage
+          path: |
+            data/second-stage-1.json
+            data/phase7_step2.json
+          retention-days: 14
+          if-no-files-found: ignore

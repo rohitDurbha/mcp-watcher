@@ -23,3 +23,21 @@ tree-sitter-go==0.25.0
 tree-sitter-javascript==0.25.0
 tree-sitter-typescript==0.23.2
 typing_extensions==4.16.0
+
+# onnxruntime and tokenizers run the second stage encoder, and the rest come with them.
+# models/second-stage-1.json was trained on the vectors that these versions compute.
+click==8.5.1
+filelock==4.6.1
+flatbuffers==26.12.11
+fsspec==2026.9.0
+hf-xet==1.8.2
+httpcore2==2.18.1
+httpx2==2.18.1
+huggingface_hub==2.7.0
+onnxruntime==1.32.0
+packaging==26.4
+protobuf==7.37.0
+PyYAML==6.0.5
+tokenizers==1.0.0
+tqdm==4.70.2
+truststore==0.10.5

@@ -32,7 +32,8 @@ def _pickled_sklearn_versions(path: Path) -> set[str]:
 
 def test_every_runtime_dependency_is_pinned():
     project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
-    wanted = project["dependencies"] + project["optional-dependencies"]["ml"]
+    extras = project["optional-dependencies"]
+    wanted = project["dependencies"] + extras["ml"] + extras["context"]
     names = {re.split(r"[<>=!~ \[]", req, maxsplit=1)[0].lower() for req in wanted}
     assert names - _pins().keys() == set()
 
