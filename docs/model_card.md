@@ -245,6 +245,8 @@ Precision on sample B went from 9 to 25 percent, which is more than double, but 
 
 Most of the gain on sample B came from the rule changes and the end of the classifier lift. The second stage itself cleared one false alarm there, one in sample A and two in the December sample, and it cleared no tool that deserved a look in any of them. It also cleared one real attack, the Invariant multiply demo, which stays visible in the watch tier.
 
+On the first live run the stage read 71 medium matches and kept 46. Among the cleared ones were demo tools whose only signal is zero width characters or a hidden HTML comment, because an embedding of the visible meaning barely reacts to either. This is a known limit of the stage, and the watch tier still lists every such tool with its evidence.
+
 ## Comparison with earlier work
 
 A 2026 study trained classifiers on MCPTox and reported perfect binary scores, while noting that the task might be too easy and that paraphrases were added before splitting. This project avoids those issues by testing only on real attacks that were never used for training, by grouping splits by repository and attack family, by measuring generalization to unseen attack families, and by reviewing its own flags on live data.

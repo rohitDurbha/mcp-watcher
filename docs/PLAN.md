@@ -251,18 +251,24 @@ Step 3 is done as of December 16, 2026. The second stage now reads every medium 
 
 Step 4 is done with the frozen policy, and the model card holds the full table. Sample B precision rose from 9 percent at draw time to 25 percent, with an interval of 7 to 59 percent, after the policy was frozen. The curated benign tools show no false positive. Counted flags catch 12 of the 16 real attacks, and the watch tier raises that to 14, which is the same total the first stage reaches. The second stage did little of this on its own, because most of the precision came from the rule changes and the end of the classifier lift.
 
-Step 5 has its draw rules fixed in `research/draw_sample_c.py`, written before any flag in the frame was read. The draw takes one tool from each repository that no earlier review touched, and it needs at least 30 such repositories. On December 16 only 2 repositories with 3 counted flags qualified, so the sample has to wait for new flags. The rules, the threshold and the trained head stay unchanged until then, because any change would restart the wait.
+Step 5 has its draw rules fixed in `research/draw_sample_c.py`, written before any flag in the frame was read. The draw takes one tool from each repository that no earlier review touched, and it needs at least 30 such repositories. On the first live run with the frozen policy only 1 repository qualified, so the sample has to wait for new flags. The rules, the threshold and the trained head stay unchanged until then, because any change would restart the wait.
+
+The first live run with the second stage passed on December 16, 2026 in 43 minutes. It read 71 distinct medium matches and kept 46 of them as counted flags, so distinct counted flags fell from 173 to 148. That step finished in under a minute together with the download of the encoder, and peak memory rose from 2.6 to 3.4 GB on a runner with 16 GB. The 14 live tools that also sit in the review samples got exactly the scores of the experiment.
+
+The same run shows a weakness that is worth stating. The stage reads meaning, so it cleared several demo tools in `isokron-ai/mcp-check` whose only signal is hidden characters or a hidden comment. Those tools stay in the watch tier with their evidence. The policy is frozen until sample C is read, so this is recorded here and not changed.
 
 | Exit criterion | State on December 16, 2026 |
 |---|---|
 | At least 14 of 16 real attacks | 14 with the watch tier and 12 as counted flags |
 | No new false positives on curated benign tools | Met with 0 of 529 |
 | Sample B precision at least doubles | Met at 25 percent against 9 percent, with wide intervals |
-| Sample C precision at least doubles | Waiting for 28 more repositories with new flags |
+| Sample C precision at least doubles | Waiting for 29 more repositories with new flags |
+| Daily run inside its time budget | Met at 43 minutes against a limit of 300 |
 
 ## Needs Rohit
 
 - The recall criterion for Phase 7 needs one reading from the project owner. The frozen policy reaches 14 of 16 real attacks when the watch tier is included, which is also how the starting figure of 14 was measured. Counted flags alone catch 12 of 16, so a strict reading of the criterion is missed.
+- The second stage can clear hidden characters and hidden comments, as the first live run showed on demo tools. Letting those two rules count without the second stage would close that gap, but the choice would come after seeing live results and would change the frozen policy. It is best decided before many new flags gather for sample C.
 
 - The labels for the December development sample in `datasets/registry_review_dev.json` were drafted from the tool text and wait for confirmation. Only one of them is a concern, and it is a telemetry tool in the watch tier that reports on the conversation without asking.
 - The labels for samples A and B were drafted from the tool text and evidence, and they still wait for confirmation.
