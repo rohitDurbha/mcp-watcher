@@ -79,6 +79,8 @@ jobs:
           cat data/phase7_step2.json >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
           echo "RESULT_JSON $(jq -c . data/phase7_step2.json)"
+          # The trained head is about 8 KB, so the log carries it next to the results.
+          if [ -f data/second-stage-1.json ]; then echo "HEAD_JSON $(jq -c . data/second-stage-1.json)"; fi
 
       - name: Keep the trained head and the results
         uses: actions/upload-artifact@v4
