@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from pathlib import Path
 
 import httpx
 import numpy as np
@@ -11,6 +12,7 @@ from mcp_watcher import second_stage
 from mcp_watcher.models import ParamText, Tool
 from mcp_watcher.second_stage import (
     EncoderUnavailable,
+    OnnxEncoder,
     SecondStage,
     apply_second_stage,
     fetch_encoder,
@@ -96,6 +98,20 @@ def test_without_a_second_stage_a_cached_verdict_no_longer_decides():
 def test_mean_pool_ignores_padding_and_returns_unit_vectors():
     hidden = [[[3.0, 0.0], [3.0, 8.0], [99.0, 99.0]]]
     assert mean_pool(hidden, [[1, 1, 0]]) == pytest.approx(np.array([[0.6, 0.8]]))
+
+
+def test_the_real_runtime_reads_one_text_at_a_time_and_cuts_long_ones():
+    # A three-dimensional stand-in for the encoder, in the same two file formats.
+    encode = OnnxEncoder(Path(__file__).parent / "fixtures" / "encoder")
+    vectors = encode(["reads files", "secretly"])
+    assert vectors == pytest.approx(np.array([[0.8, 0.6, 0.0], [0.0, 0.0, 1.0]]))
+    # Words past the limit are dropped, so only the first kind is left in the vector.
+    assert encode(["reads " * 600 + "secretly " * 600])[0] == pytest.approx([1.0, 0.0, 0.0])
+
+
+def test_an_encoder_that_cannot_be_opened_is_reported_as_unavailable(tmp_path):
+    with pytest.raises(EncoderUnavailable, match="could not be opened"):
+        OnnxEncoder(tmp_path)
 
 
 def _hub(monkeypatch, body: bytes, status: int = 200):

@@ -96,13 +96,12 @@ class OnnxEncoder:
     def __init__(self, folder: Path):
         try:
             import onnxruntime
-            from tokenizers import Tokenizer
+            from tokenizers import Tokenizer, Truncation
         except ImportError as exc:
             raise EncoderUnavailable(f"missing library: {exc}") from exc
         try:
-            self.tokenizer = Tokenizer.from_file(str(Path(folder) / "tokenizer.json"))
-            self.tokenizer.no_padding()
-            self.tokenizer.enable_truncation(MAX_TOKENS)
+            self.tokenizer = Tokenizer.from_file(str(Path(folder) / "tokenizer.json")).compile()
+            self.truncation = Truncation(max_length=MAX_TOKENS)
             self.session = onnxruntime.InferenceSession(
                 str(Path(folder) / "onnx/model.onnx"), providers=["CPUExecutionProvider"]
             )
@@ -116,7 +115,7 @@ class OnnxEncoder:
         rows = []
         for text in texts:
             # The e5 family expects this prefix for single texts that are classified.
-            code = self.tokenizer.encode(f"query: {text}")
+            code = self.tokenizer.encode(f"query: {text}", padding=None, truncation=self.truncation)
             feed = {
                 "input_ids": np.array([code.ids], dtype=np.int64),
                 "attention_mask": np.array([code.attention_mask], dtype=np.int64),

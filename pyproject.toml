@@ -20,9 +20,9 @@ dependencies = [
 
 [project.optional-dependencies]
 ml = ["scikit-learn>=1.5"]       # classifier training and scoring (Phase 3)
-context = ["onnxruntime>=1.20", "tokenizers>=0.20"]  # runs the second stage encoder (Phase 7)
+context = ["onnxruntime>=1.20", "tokenizers>=1.0"]  # runs the second stage encoder (Phase 7)
 server = ["mcp>=2.3,<3"]         # official MCP SDK, needed only for mcp-watcher-server
-dev = ["pytest>=8", "ruff>=0.6", "scikit-learn>=1.5", "mcp>=2.3,<3"]
+dev = ["pytest>=8", "ruff>=0.6", "scikit-learn>=1.5", "mcp>=2.3,<3", "onnxruntime>=1.20", "tokenizers>=1.0"]
 
 [project.scripts]
 mcp-watcher = "mcp_watcher.cli:main"
