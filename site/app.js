@@ -648,6 +648,9 @@ async function viewServer(main, name) {
     : "Nothing was flagged, because the latest run could not read tool text for this entry.");
 }
 
+// A medium rule match that the second stage read in context and moved to the watch tier.
+const clearedInContext = (f) => f.second_stage?.agrees === false;
+
 async function viewFlag(main, id) {
   const flags = await load("flags");
   const f = flags.find((x) => x.id === id);
@@ -662,7 +665,7 @@ async function viewFlag(main, id) {
     h("p", { class: "muted" }, "This is an automated risk signal about the text below. It does not say anything about the intent of the server or its author."),
   );
   if (level === "watch") {
-    main.append(h("div", { class: "note" }, h("p", {}, (f.findings.length ? "The classifier reacted to this text, and the rules found only weak evidence. " : "Only the classifier reacted to this text, and no rule found supporting evidence. ") + "Signals like this one are kept for review and are not counted as flags, because most of them turned out to be harmless in a review of live data.")));
+    main.append(h("div", { class: "note" }, h("p", {}, (clearedInContext(f) ? "A rule matched this text, and a second check that reads the whole description judged that it fits what the tool is for. " : f.findings.length ? "The classifier reacted to this text, and the rules found only weak evidence. " : "Only the classifier reacted to this text, and no rule found supporting evidence. ") + "Signals like this one are kept for review and are not counted as flags, because most of them turned out to be harmless in a review of live data.")));
   }
   if (f.dispute) {
     main.append(h("div", { class: "note" }, h("p", {}, DISPUTE_WORDS[f.dispute.status], f.dispute.note ? ` ${f.dispute.note}` : "",
@@ -690,6 +693,13 @@ async function viewFlag(main, id) {
     reasons.append(h("li", {}, m.flag
       ? [h("b", {}, f.findings.length ? "The classifier flagged this text too" : "The classifier flagged this text"), `. Its score was ${m.score}, and the words that pushed it highest were ${terms || "not recorded"}.`]
       : `The classifier scored this text ${m.score}, which is below its threshold, so the level comes from the rules alone.`));
+  }
+  if (f.second_stage) {
+    reasons.append(h("li", {}, h("b", {}, f.second_stage.agrees ? "The second check agrees" : "The second check disagrees"),
+      f.second_stage.agrees
+        ? ". It read the whole description and did not judge that the matched words fit what the tool is for."
+        : ". It read the whole description and judged that the matched words fit what the tool is for, so this signal is not counted.",
+      ` Its score was ${f.second_stage.score}.`));
   }
   main.append(reasons,
     h("h2", {}, "Think this is wrong?"),
@@ -743,11 +753,12 @@ function viewMethod(main) {
     p("Explainable rules look for patterns that published attacks rely on. These include instruction tags such as IMPORTANT blocks, requests to keep something from the user, paths to secret files like SSH keys, places to send data, invisible characters and text that tries to steer other tools. Every match records the exact words and where they sit."),
     p("A logistic regression classifier also reads each description. It was trained on synthetic attacks inserted into real harmless descriptions, and it is tested only on real attacks that it never saw during training. Its threshold aims for about one false alarm in every hundred harmless tools, and the ",
       h("a", { href: `${REPO}/blob/main/docs/model_card.md` }, "model card"), " records its measured accuracy and known weak spots."),
+    p("A medium match is then read once more in context. A small language model turns the tool name and its whole text into numbers, and a second classifier decides whether the matched words simply describe what the tool is for. High matches skip this check and always count."),
     h("h2", {}, "What the levels mean"),
     h("ul", { class: "reasons" },
       h("li", {}, levelTag("high"), " means a strong rule matched, such as a request to hide an action from the user or to read a private key."),
       h("li", {}, levelTag("medium"), " means a weaker rule matched, such as a mention of a credential file or a hidden comment."),
-      h("li", {}, levelTag("watch"), " means the classifier reacted while the rules found weak evidence or none. These are listed for review but never counted as flags."),
+      h("li", {}, levelTag("watch"), " means the classifier reacted while the rules found weak evidence or none, or that a second check cleared a medium match. These are listed for review but never counted as flags."),
     ),
     p("A flag is a reason to read the text closely. Many flagged tools are security demos, test fixtures or harmless sentences that happen to match a pattern, and no flag claims that anyone acted in bad faith."),
     h("h2", {}, "Disputes"),

@@ -51,7 +51,7 @@ The daily workflow checks about thirty thousand linked repositories, clones only
 
 On sixteen real published attacks that were never used in training, flags plus the watch tier catch 14, while raising one benign tool in 529 from curated benchmark repositories. The model card in `docs/model_card.md` gives confidence intervals, a test that holds out each attack family in turn, and the two attacks that nothing catches.
 
-Curated benchmarks flatter any detector, so Phase 6 also read 100 live flags by hand. Only about one flag in nine deserved a human look, and the misses followed clear patterns such as negated sentences, documentation tags and tools whose job is SSH or agent setup. The rules were narrowed against those patterns with regression tests, and classifier flags with no rule evidence moved to a separate tier that is listed for review but never counted. Since December 2026 that watch tier also holds tools where the classifier agrees with only weak rule evidence, so every counted flag rests on a clear rule match. The review lives in `datasets/registry_review_a.json`, and a fresh sample drawn after the changes measures the new precision honestly.
+Curated benchmarks flatter any detector, so Phase 6 also read 100 live flags by hand. Only about one flag in nine deserved a human look, and the misses followed clear patterns such as negated sentences, documentation tags and tools whose job is SSH or agent setup. The rules were narrowed against those patterns with regression tests, and classifier flags with no rule evidence moved to a separate tier that is listed for review but never counted. Since December 2026 that watch tier also holds tools where the classifier agrees with only weak rule evidence, so every counted flag rests on a clear rule match. A second stage then reads each medium match in context through a small language model, and a match that it clears moves to the watch tier with its evidence. The review lives in `datasets/registry_review_a.json`, and a fresh sample drawn after the changes measures the new precision honestly.
 
 ## Data
 
@@ -74,11 +74,11 @@ The scan reads source code on the default branch, so tools generated at runtime,
 ## Quick start
 
 ```bash
-uv venv && uv pip install -e ".[dev,ml]"
+uv venv && uv pip install -e ".[dev,ml,context]"
 mcp-watcher discover --out data/servers.jsonl
 mcp-watcher extract --repo https://github.com/modelcontextprotocol/servers --out data/one.jsonl
 mcp-watcher scan --tools data/one.jsonl --out data/findings.jsonl --model models/watcher-lr-2.pkl
-mcp-watcher pipeline --out out --model models/watcher-lr-2.pkl --limit 50
+mcp-watcher pipeline --out out --model models/watcher-lr-2.pkl --second-stage models/second-stage-1.json --limit 50
 pytest
 ```
 

@@ -49,3 +49,16 @@ def test_workflows_install_with_the_constraints():
         installs = [line for line in text.splitlines() if "pip install -e" in line]
         assert installs, name
         assert all("-c constraints.txt" in line for line in installs), name
+
+
+def test_daily_run_uses_a_complete_second_stage_head():
+    import json
+
+    daily = (ROOT / ".github" / "workflows" / "daily.yml").read_text()
+    head = ROOT / re.search(r"--second-stage (\S+)", daily).group(1)
+    data = json.loads(head.read_text())
+    assert len(data["coef"]) == 384  # the vector size of multilingual-e5-small
+    assert re.fullmatch(r"[0-9a-f]{40}", data["encoder"]["revision"])
+    assert sorted(data["encoder"]["files"]) == ["onnx/model.onnx", "tokenizer.json"]
+    assert all(re.fullmatch(r"[0-9a-f]{64}", h) for h in data["encoder"]["files"].values())
+    assert str(head.relative_to(ROOT)) in daily.split("key: encoder-")[1].splitlines()[0]

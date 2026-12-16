@@ -247,7 +247,22 @@ The project owner then chose the first option for medium flags, after seeing the
 
 The next part of step 3 puts the second stage behind the remaining medium flags, as option one asks. In the saved run it lost one more real attack and cleared the one curated false alarm, so its effect on both has to be weighed again before the policy is frozen.
 
+Step 3 is done as of December 16, 2026. The second stage now reads every medium match in the daily run, and a match that it clears moves to the watch tier with its evidence and the score of the second stage. The module `src/mcp_watcher/second_stage.py` runs the encoder through onnxruntime, and its verdicts are cached with each record so that only new medium matches are read. When the encoder cannot be loaded, every medium flag stays counted and the run still finishes.
+
+Step 4 is done with the frozen policy, and the model card holds the full table. Sample B precision rose from 9 percent at draw time to 25 percent, with an interval of 7 to 59 percent, after the policy was frozen. The curated benign tools show no false positive. Counted flags catch 12 of the 16 real attacks, and the watch tier raises that to 14, which is the same total the first stage reaches. The second stage did little of this on its own, because most of the precision came from the rule changes and the end of the classifier lift.
+
+Step 5 has its draw rules fixed in `research/draw_sample_c.py`, written before any flag in the frame was read. The draw takes one tool from each repository that no earlier review touched, and it needs at least 30 such repositories. On December 16 only 2 repositories with 3 counted flags qualified, so the sample has to wait for new flags. The rules, the threshold and the trained head stay unchanged until then, because any change would restart the wait.
+
+| Exit criterion | State on December 16, 2026 |
+|---|---|
+| At least 14 of 16 real attacks | 14 with the watch tier and 12 as counted flags |
+| No new false positives on curated benign tools | Met with 0 of 529 |
+| Sample B precision at least doubles | Met at 25 percent against 9 percent, with wide intervals |
+| Sample C precision at least doubles | Waiting for 28 more repositories with new flags |
+
 ## Needs Rohit
+
+- The recall criterion for Phase 7 needs one reading from the project owner. The frozen policy reaches 14 of 16 real attacks when the watch tier is included, which is also how the starting figure of 14 was measured. Counted flags alone catch 12 of 16, so a strict reading of the criterion is missed.
 
 - The labels for the December development sample in `datasets/registry_review_dev.json` were drafted from the tool text and wait for confirmation. Only one of them is a concern, and it is a telemetry tool in the watch tier that reports on the conversation without asking.
 - The labels for samples A and B were drafted from the tool text and evidence, and they still wait for confirmation.

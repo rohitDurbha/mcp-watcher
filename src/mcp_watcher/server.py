@@ -157,6 +157,7 @@ def flag_view(flag: dict) -> dict:
             )
         ],
         "model_score": (flag.get("model") or {}).get("score"),
+        "second_stage_agrees": (flag.get("second_stage") or {}).get("agrees"),
         "servers": len(flag.get("servers", [])),
     }
     if flag.get("dispute"):
@@ -264,6 +265,7 @@ def scan_summary(data: Data) -> dict:
         "new_flags",
         "cleared_flags",
         "model_version",
+        "second_stage_version",
         "extractor_version",
     )
     return {k: summary.get(k) for k in keys} | {"note": NOTE}

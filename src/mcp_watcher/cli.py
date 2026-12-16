@@ -158,6 +158,11 @@ def cmd_pipeline(args: argparse.Namespace) -> int:
         from .model import WatcherModel
 
         model = WatcherModel.load(args.model)
+    second_stage = None
+    if args.second_stage:
+        from .second_stage import SecondStage
+
+        second_stage = SecondStage.load(args.second_stage, args.encoder_cache)
     now = datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
     summary = run_pipeline(
         servers,
@@ -166,6 +171,7 @@ def cmd_pipeline(args: argparse.Namespace) -> int:
         cache=args.cache,
         now=now,
         model=model,
+        second_stage=second_stage,
         workers=args.workers,
         procs=args.procs,
         budget_seconds=args.budget_minutes * 60 if args.budget_minutes else None,
@@ -219,6 +225,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--servers", type=Path, help="use this servers.jsonl instead of the registry")
     p.add_argument("--base-url", default=registry.DEFAULT_BASE_URL)
     p.add_argument("--model", type=Path, help="classifier file, e.g. models/watcher-lr-2.pkl")
+    p.add_argument(
+        "--second-stage",
+        type=Path,
+        help="reads medium flags in context, e.g. models/second-stage-1.json",
+    )
+    p.add_argument("--encoder-cache", type=Path, default=Path(".cache/encoder"))
     p.add_argument("--cache", type=Path, default=Path(".cache/pipeline"))
     p.add_argument("--workers", type=int, default=16)
     p.add_argument("--limit", type=int, help="process only the first N servers by name")

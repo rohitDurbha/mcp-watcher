@@ -32,7 +32,7 @@ jobs:
           cache: pip
 
       - name: Install
-        run: pip install -e ".[ml]" -c constraints.txt
+        run: pip install -e ".[ml,context]" -c constraints.txt
 
       # The full output, with every tool, is too big for a git branch, so it lives in the
       # Actions cache for the next run. The data branch only carries the public files.
@@ -53,6 +53,14 @@ jobs:
             git archive origin/data | tar -x -C previous
           fi
 
+      # The second stage encoder is about 470 MB and changes only with the trained head. When
+      # it cannot be fetched the run still finishes, and every medium flag stays counted.
+      - name: Keep the second stage encoder between runs
+        uses: actions/cache@v4
+        with:
+          path: .cache/encoder
+          key: encoder-${{ hashFiles('models/second-stage-1.json') }}
+
       - name: Run the pipeline
         env:
           LIMIT: ${{ github.event.inputs.limit }}
@@ -64,7 +72,7 @@ jobs:
           fi
           PREV_ARG=""
           if [ -d previous ]; then PREV_ARG="--previous previous"; fi
-          mcp-watcher pipeline $PREV_ARG --out out --model models/watcher-lr-2.pkl --workers 16 --budget-minutes 220 $LIMIT_ARG
+          mcp-watcher pipeline $PREV_ARG --out out --model models/watcher-lr-2.pkl --second-stage models/second-stage-1.json --workers 16 --budget-minutes 220 $LIMIT_ARG
           cat out/summary.json >> "$GITHUB_STEP_SUMMARY"
 
       - name: Save the full output for the next run

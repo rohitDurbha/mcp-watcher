@@ -30,6 +30,7 @@ from .fetch import FetchError
 from .models import ParamText, Server, Tool
 from .redact import redact
 from .scoring import score_tools, tool_from_row
+from .second_stage import SecondStage, apply_second_stage
 
 # Bump whenever a change to extraction could change its output, so cached repos rescan.
 EXTRACTOR_VERSION = "4"
@@ -416,6 +417,7 @@ def run_pipeline(
     cache: Path,
     now: str,
     model: Any = None,
+    second_stage: SecondStage | None = None,
     sources: Sources | None = None,
     workers: int = 8,
     procs: int = 0,
@@ -635,6 +637,12 @@ def run_pipeline(
     _log(f"scoring {len(unique_tools)} distinct tools behind {total} server tools")
     scored = _score_with_reuse(unique_tools, model, previous_scores)
     del previous_scores
+    # Verdicts are stored with each record, so only new or changed medium flags are read.
+    read, problem = apply_second_stage(unique_tools, scored, second_stage)
+    if problem:
+        _log(f"second stage unavailable, every medium flag stays counted: {problem}")
+    elif second_stage is not None:
+        _log(f"second stage read {read} medium flags")
     records: dict[int, list[dict]] = {}
     begin = 0
     for gid in used:
@@ -700,6 +708,7 @@ def run_pipeline(
         "generated_at": now,
         "extractor_version": EXTRACTOR_VERSION,
         "model_version": getattr(model, "version", None),
+        "second_stage_version": getattr(second_stage, "version", None),
         "servers": len(servers),
         "servers_with_repo": sum(1 for s in servers if s.repo_url),
         "jobs": dict(sorted(Counter(j["status"] for j in state_jobs.values()).items())),

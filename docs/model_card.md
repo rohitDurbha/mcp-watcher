@@ -12,8 +12,9 @@ The model is a logistic regression over TF-IDF word and character n-grams, plus 
 
 | Rule evidence | Model crosses its threshold | Published level |
 |---|---|---|
-| Medium or high | either way | the rule level |
-| Low | yes | medium |
+| High | either way | high |
+| Medium | either way | medium when the second stage agrees, and watch when it does not |
+| Low | yes | watch |
 | Low | no | low, not published |
 | None | yes | watch, published for review and never counted as a flag |
 | None | no | none |
@@ -225,6 +226,25 @@ On December 15, 2026 the project owner decided that the classifier stops lifting
 
 Both columns use the rules of December 15, and the first two rows are development numbers that cannot stand for live precision. The second stage is not part of either column. Sample B was not scored for this choice, and the honest measure still has to come from a fresh sample C.
 
+## The frozen second stage, second-stage-1
+
+The policy was frozen on December 16, 2026 before sample B was scored with it. High rule evidence counts on its own, a medium match counts only when the second stage agrees, and everything else that a stage reacts to goes to the watch tier. The stage is the embedding variant with the settings and the threshold rule of step 2. It was chosen over the variant that also reads the first stage scores because it did better on real attacks and on both development samples, so that choice was made with test results in view.
+
+The encoder is the same multilingual-e5-small as before, now run through onnxruntime so that the daily scan needs no torch install. The encoder files are pinned by revision and by hash in `models/second-stage-1.json`, which also holds the 384 weights, the intercept and the threshold as plain numbers. It was trained on 3,566 rows with 988 positives from the benchmark extraction of December 16. The raw output of the frozen run lives in `docs/results/phase7_frozen.json`.
+
+| Measure | At draw time | First stage now | Frozen policy |
+|---|---|---|---|
+| Real attacks counted | not applicable | 13 of 16 | 12 of 16 |
+| Real attacks counted or in the watch tier | not applicable | 14 of 16 | 14 of 16 |
+| Curated benign false positives | not applicable | 1 of 529 | 0 of 529 |
+| Sample A, development | 11 of 95 (12%, 7% to 20%) | 10 of 13 (77%, 50% to 92%) | 10 of 12 (83%, 55% to 95%) |
+| December sample, development | 2 of 79 (3%, 1% to 9%) | 2 of 6 (33%, 10% to 70%) | 2 of 4 (50%, 15% to 85%) |
+| Sample B, test | 4 of 46 (9%, 3% to 20%) | 2 of 9 (22%, 6% to 55%) | 2 of 8 (25%, 7% to 59%) |
+
+Precision on sample B went from 9 to 25 percent, which is more than double, but three limits matter when reading it. Only 8 of its 66 tools are still counted, so the interval is very wide and overlaps the one at draw time. Two of the four tools that deserved a look are no longer counted, and the earlier rule and lift changes moved them, not the second stage. Sample B has also been scored several times by now, so it is a weaker test than a fresh sample.
+
+Most of the gain on sample B came from the rule changes and the end of the classifier lift. The second stage itself cleared one false alarm there, one in sample A and two in the December sample, and it cleared no tool that deserved a look in any of them. It also cleared one real attack, the Invariant multiply demo, which stays visible in the watch tier.
+
 ## Comparison with earlier work
 
 A 2026 study trained classifiers on MCPTox and reported perfect binary scores, while noting that the task might be too easy and that paraphrases were added before splitting. This project avoids those issues by testing only on real attacks that were never used for training, by grouping splits by repository and attack family, by measuring generalization to unseen attack families, and by reviewing its own flags on live data.
@@ -236,9 +256,10 @@ The real test set is small, so every number here carries wide uncertainty. Synth
 ## Reproducing
 
 ```bash
-uv pip install -e ".[dev,ml]"
+uv pip install -e ".[dev,ml,context]" -c constraints.txt
 mcp-watcher extract $(sed 's/^/--repo /' docs/benchmark_repos.txt) --out data/bench_tools.jsonl --report data/bench_report.jsonl
 mcp-watcher extract $(sed 's/^/--repo /' datasets/attack_repos.txt) --out data/attack_tools.jsonl --report data/attack_report.jsonl
 python research/train_eval.py --tools data/bench_tools.jsonl data/attack_tools.jsonl
 mcp-watcher scan --tools data/bench_tools.jsonl --out data/findings.jsonl --model models/watcher-lr-2.pkl
+python research/second_stage.py --tools data/bench_tools.jsonl data/attack_tools.jsonl --flagged data/flagged.jsonl.gz --save-head data/second-stage-1.json --out data/phase7.json
 ```
