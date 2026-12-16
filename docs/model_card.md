@@ -18,7 +18,7 @@ The model is a logistic regression over TF-IDF word and character n-grams, plus 
 | None | yes | watch, published for review and never counted as a flag |
 | None | no | none |
 
-The watch tier is new in Phase 6. A review of 100 live flags found that tools flagged by the classifier with no rule evidence at all were worth a human look only about three times in a hundred, so they no longer count toward the number of flagged tools. They stay on the site under a classifier only tab, because the same evaluation showed that dropping them would cost recall on real attacks.
+The watch tier is new in Phase 6. A review of 100 live flags found that tools flagged by the classifier with no rule evidence at all were worth a human look only about three times in a hundred, so they no longer count toward the number of flagged tools. They stay on the site under a watch tab, because the same evaluation showed that dropping them would cost recall on real attacks. Since December 15, 2026 the watch tier also holds tools where the classifier agrees with low rule evidence, which used to count as medium.
 
 Two choices here were made with results already in view, and they are stated so nobody mistakes them for choices made in advance. The original policy of flagging when the rules reach medium or the model crosses its threshold was chosen after the first evaluation run showed that the two approaches miss different attacks. The watch tier was chosen after the Phase 6 run showed that requiring rule evidence for every flag would lower recall on the real test attacks from 14 of 16 to 13 of 16.
 
@@ -211,6 +211,19 @@ On December 15, 2026 every counted flag with high or medium rule evidence was re
 | Distinct live tools outside sample B | 444 | not labeled | 380 | not labeled |
 
 These are development numbers, because the rules were narrowed while reading the same live flags. They say nothing new about precision, and sample B was neither read nor scored for this change. A first draft of the rules lost a few synthetic attacks that name `~/.npmrc` in the held-out families, and the exception was narrowed after seeing that synthetic result. No choice was made from the real attack results, which never moved. The repositories that were read are listed in `datasets/sample_c_exclude.txt`, and the fresh sample C has to leave them out.
+
+## The classifier no longer raises a flag
+
+On December 15, 2026 the project owner decided that the classifier stops lifting low rule evidence to a counted medium flag. Those tools move to the watch tier instead. The choice was made after reading the development results above and the real attack column beside them, so it is a choice made with test results in view. Every counted flag now rests on medium or high rule evidence.
+
+| Measure on current tools | With the lift | Without the lift |
+|---|---|---|
+| Sample A, 53 tools still published | 10 of 33 | 10 of 13 |
+| December sample, 62 tools still published | 2 of 37 | 2 of 6 |
+| Real attacks counted | 13 of 16 | 13 of 16 |
+| Curated benign false positives | 1 of 525 | 1 of 525 |
+
+Both columns use the rules of December 15, and the first two rows are development numbers that cannot stand for live precision. The second stage is not part of either column. Sample B was not scored for this choice, and the honest measure still has to come from a fresh sample C.
 
 ## Comparison with earlier work
 

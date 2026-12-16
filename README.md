@@ -49,9 +49,9 @@ The daily workflow checks about thirty thousand linked repositories, clones only
 
 ## Results
 
-On sixteen real published attacks that were never used in training, flags plus the classifier only tier catch 14, while raising one benign tool in 529 from curated benchmark repositories. The model card in `docs/model_card.md` gives confidence intervals, a test that holds out each attack family in turn, and the two attacks that nothing catches.
+On sixteen real published attacks that were never used in training, flags plus the watch tier catch 14, while raising one benign tool in 529 from curated benchmark repositories. The model card in `docs/model_card.md` gives confidence intervals, a test that holds out each attack family in turn, and the two attacks that nothing catches.
 
-Curated benchmarks flatter any detector, so Phase 6 also read 100 live flags by hand. Only about one flag in nine deserved a human look, and the misses followed clear patterns such as negated sentences, documentation tags and tools whose job is SSH or agent setup. The rules were narrowed against those patterns with regression tests, and classifier flags with no rule evidence moved to a separate tier that is listed for review but never counted. The review lives in `datasets/registry_review_a.json`, and a fresh sample drawn after the changes measures the new precision honestly.
+Curated benchmarks flatter any detector, so Phase 6 also read 100 live flags by hand. Only about one flag in nine deserved a human look, and the misses followed clear patterns such as negated sentences, documentation tags and tools whose job is SSH or agent setup. The rules were narrowed against those patterns with regression tests, and classifier flags with no rule evidence moved to a separate tier that is listed for review but never counted. Since December 2026 that watch tier also holds tools where the classifier agrees with only weak rule evidence, so every counted flag rests on a clear rule match. The review lives in `datasets/registry_review_a.json`, and a fresh sample drawn after the changes measures the new precision honestly.
 
 ## Data
 

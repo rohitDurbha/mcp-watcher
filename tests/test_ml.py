@@ -149,13 +149,14 @@ def test_scoring_feeds_the_model_in_bounded_chunks(monkeypatch):
     assert [r["line"] for r in records] == list(range(7))
 
 
-def test_classifier_alone_goes_to_a_separate_watch_tier():
+def test_classifier_never_lifts_a_tool_into_the_counted_flags():
     # Phase 6 review of live flags: classifier-only flags were rarely worth a look, so they are
-    # kept visible in their own tier and do not count as flags.
+    # kept visible in their own tier and do not count as flags. Since December 2026 the same holds
+    # for low rule evidence, because none of 49 such tools in two review samples deserved a look.
     from mcp_watcher.scoring import final_level
 
     assert final_level("none", True) == "watch"
-    assert final_level("low", True) == "medium"
+    assert final_level("low", True) == "watch"
     assert final_level("medium", True) == "medium"
     assert final_level("high", False) == "high"
     assert final_level("none", False) == "none"

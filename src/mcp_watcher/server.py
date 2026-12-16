@@ -317,7 +317,7 @@ def build_server(source: str | None = None) -> MCPServer:
         Args:
             query: Words to find in the tool name, repository, description, rule or evidence.
             level: Only return flags at this level, one of high, medium or watch.
-            include_watch: Also return classifier-only flags, which are listed for review and
+            include_watch: Also return watch tier flags, which are listed for review and
                 not counted.
             limit: Most flags to return, from 1 to 100.
         """

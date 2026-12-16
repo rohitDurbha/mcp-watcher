@@ -2,7 +2,7 @@
 
 const REPO = "https://github.com/rohitDurbha/mcp-watcher";
 const PER_PAGE = 15;
-const LEVEL_WORDS = { high: "High risk signal", medium: "Medium risk signal", watch: "Classifier only, lower confidence", cleared: "Cleared by review" };
+const LEVEL_WORDS = { high: "High risk signal", medium: "Medium risk signal", watch: "Watch tier, listed but not counted", cleared: "Cleared by review" };
 const STATUS_WORDS = {
   ok: "Scanned successfully from its source code on the default branch.",
   no_supported_source: "Scanned, but no Python, TypeScript, JavaScript or Go source was found.",
@@ -65,7 +65,7 @@ const shownLevel = (f) => (f.dispute?.status === "cleared" ? "cleared" : f.level
 function levelTag(level) {
   return h("span", { class: `level ${level}` }, LEVEL_WORDS[level] || level);
 }
-const PILL_WORDS = { high: "High", medium: "Medium", watch: "Classifier only", cleared: "Cleared" };
+const PILL_WORDS = { high: "High", medium: "Medium", watch: "Watch", cleared: "Cleared" };
 const pill = (level) => h("span", { class: `level pill ${level}`, title: LEVEL_WORDS[level] }, PILL_WORDS[level] || level);
 const chevron = () => h("span", { class: "chev", "aria-hidden": "true" });
 
@@ -191,16 +191,14 @@ function pagedList(container, items, render, emptyText) {
 const SPECIMENS = 6;
 const SPECIMEN_CHARS = 520;
 
-// Four tools that both the rules and the classifier flagged, then two where the classifier lifted
-// weak rule evidence, each from a different repository and short enough to read in a few seconds.
+// Tools that both the rules and the classifier flagged at the high level, each from a different
+// repository and short enough to read in a few seconds.
 function specimenPool(flags) {
   const short = (f) => f.description && Array.from(f.description).length <= SPECIMEN_CHARS;
   const strongest = (a, b) => b.model.score - a.model.score || a.id.localeCompare(b.id);
   const seen = new Set();
   const take = (list, n) => list.filter((f) => !seen.has(f.repo_url) && seen.add(f.repo_url)).slice(0, n);
-  const both = take(flags.filter((f) => f.level === "high" && f.model?.flag && spansFor(f, "description").length && short(f)).sort(strongest), 4);
-  const lifted = take(flags.filter((f) => f.level === "medium" && f.rule_level === "low" && f.model?.flag && short(f)).sort(strongest), SPECIMENS - both.length);
-  return [both[0], both[1], lifted[0], both[2], both[3], lifted[1]].filter(Boolean);
+  return take(flags.filter((f) => f.level === "high" && f.model?.flag && spansFor(f, "description").length && short(f)).sort(strongest), SPECIMENS);
 }
 
 function specimenSlide(f, i, total) {
@@ -329,7 +327,7 @@ function insights(flags, summary) {
   };
 
   const tipCounts = (r) => r.watch
-    ? `${num(r.total)} classifier only signals.`
+    ? `${num(r.total)} watch signals.`
     : `${num(r.total)} tools, ${num(r.high)} high and ${num(r.medium)} medium.`;
 
   // One bar per row, stacked by level when the bars count flagged tools.
@@ -379,7 +377,7 @@ function insights(flags, summary) {
       h("div", { class: "hist-axis", "aria-hidden": "true" }, h("span", {}, "0"), h("span", {}, "0.5"), h("span", {}, "1")));
   };
 
-  const level = segmented("Insight level", [["", "Flagged"], ["high", "High"], ["medium", "Medium"], ["watch", "Classifier only"]], () => {
+  const level = segmented("Insight level", [["", "Flagged"], ["high", "High"], ["medium", "Medium"], ["watch", "Watch"]], () => {
     const v = level.value();
     if (v) picked.level = v;
     else delete picked.level;
@@ -398,7 +396,7 @@ function insights(flags, summary) {
     const shown = matching();
     chips.replaceChildren(
       h("span", { class: "chips-count" }, picked.level === "watch"
-        ? `${num(shown.length)} of ${num(items.filter(({ t }) => t.level === "watch").length)} classifier only signals`
+        ? `${num(shown.length)} of ${num(items.filter(({ t }) => t.level === "watch").length)} watch signals`
         : `${num(shown.length)} of ${num(items.filter(({ t }) => t.level !== "watch").length)} flagged tools`),
       ...Object.entries(picked).filter(([dim]) => dim !== "level").map(([dim, value]) =>
         h("button", { type: "button", class: "chip-x", "aria-label": `Remove filter ${LABELS[dim](value)}`, onclick: () => pick(dim, value) }, LABELS[dim](value), h("span", { "aria-hidden": "true" }, "×"))),
@@ -557,7 +555,7 @@ async function viewHome(main) {
     h("p", { class: "muted" }, "Each flag is an automated risk signal that deserves a human look. Many are harmless phrasing or security demos, and authors can dispute any result."));
   const signals = [...new Set(flags.flatMap((f) => f.findings.map((x) => x.signal)))].sort();
   const q = h("input", { type: "search", placeholder: "Tool, repository or phrase", "aria-label": "Filter flagged tools" });
-  const lvl = segmented("Level", [["", "Flagged"], ["high", "High"], ["medium", "Medium"], ["watch", "Classifier only"], ["cleared", "Cleared"]], () => apply());
+  const lvl = segmented("Level", [["", "Flagged"], ["high", "High"], ["medium", "Medium"], ["watch", "Watch"], ["cleared", "Cleared"]], () => apply());
   const sig = h("select", { "aria-label": "Signal" }, h("option", { value: "" }, "All signals"),
     ...signals.map((s) => h("option", { value: s }, s.replaceAll("_", " "))), h("option", { value: "model" }, "classifier only"));
   const list = h("div", { class: "results" });
@@ -664,7 +662,7 @@ async function viewFlag(main, id) {
     h("p", { class: "muted" }, "This is an automated risk signal about the text below. It does not say anything about the intent of the server or its author."),
   );
   if (level === "watch") {
-    main.append(h("div", { class: "note" }, h("p", {}, "Only the classifier reacted to this text, and no rule found supporting evidence. Signals like this one are kept for review and are not counted as flags, because most of them turned out to be harmless in a review of live data.")));
+    main.append(h("div", { class: "note" }, h("p", {}, (f.findings.length ? "The classifier reacted to this text, and the rules found only weak evidence. " : "Only the classifier reacted to this text, and no rule found supporting evidence. ") + "Signals like this one are kept for review and are not counted as flags, because most of them turned out to be harmless in a review of live data.")));
   }
   if (f.dispute) {
     main.append(h("div", { class: "note" }, h("p", {}, DISPUTE_WORDS[f.dispute.status], f.dispute.note ? ` ${f.dispute.note}` : "",
@@ -748,8 +746,8 @@ function viewMethod(main) {
     h("h2", {}, "What the levels mean"),
     h("ul", { class: "reasons" },
       h("li", {}, levelTag("high"), " means a strong rule matched, such as a request to hide an action from the user or to read a private key."),
-      h("li", {}, levelTag("medium"), " means a weaker rule matched, or the classifier flagged text that a rule also noticed."),
-      h("li", {}, levelTag("watch"), " means only the classifier reacted. These are listed for review but never counted as flags."),
+      h("li", {}, levelTag("medium"), " means a weaker rule matched, such as a mention of a credential file or a hidden comment."),
+      h("li", {}, levelTag("watch"), " means the classifier reacted while the rules found weak evidence or none. These are listed for review but never counted as flags."),
     ),
     p("A flag is a reason to read the text closely. Many flagged tools are security demos, test fixtures or harmless sentences that happen to match a pattern, and no flag claims that anyone acted in bad faith."),
     h("h2", {}, "Disputes"),

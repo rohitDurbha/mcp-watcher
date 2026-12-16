@@ -45,6 +45,13 @@ def lifted(rule_level: str, level: str) -> bool:
     return level == "medium" and rule_level == "low"
 
 
+def level_with_lift(record: dict) -> str:
+    """The level before December 2026, when the classifier still lifted low rule evidence."""
+    if record["rule_level"] == "low" and record["model"]["flag"]:
+        return "medium"
+    return record["level"]
+
+
 def counted_by(rule_level: str, level: str, agrees: bool) -> dict[str, bool]:
     """Whether each policy counts one tool, given its levels and the second stage verdict."""
     high = level == "high"
@@ -109,7 +116,7 @@ def attack_rows(tools: list[Path], saved: dict, first) -> dict:
             # The saved run lists every real attack that option one lost and counted no curated
             # benign tool, so the second stage verdict follows from those two facts.
             agrees = r.label == 1 and r.key not in missed_by_one
-            hit = counted_by(rec["rule_level"], rec["level"], agrees)[policy]
+            hit = counted_by(rec["rule_level"], level_with_lift(rec), agrees)[policy]
             caught += r.label == 1 and hit
             flagged += r.label == 0 and hit
         positives = sum(r.label == 1 for r in rows)
@@ -118,7 +125,7 @@ def attack_rows(tools: list[Path], saved: dict, first) -> dict:
     out["real_attacks_lifted"] = [
         r.key
         for r, rec in zip(rows, records, strict=True)
-        if r.label == 1 and lifted(rec["rule_level"], rec["level"])
+        if r.label == 1 and lifted(rec["rule_level"], level_with_lift(rec))
     ]
     return out
 
