@@ -13,6 +13,10 @@ variants are always reported. Training uses only benchmark rows from the train s
 synthetic poison, and the consent pairs, so the real attacks, the test split, sample A
 and sample B are never seen in training or threshold choice.
 
+``--head models/second-stage-1.json`` trains nothing. It scores the same test data with the
+deployed head and threshold, exactly as the daily run reads medium flags, which shows what a
+change elsewhere, such as in extraction, does to the frozen policy.
+
 ``--encoder hashing`` swaps the encoder for a hashing vectorizer, which needs no download.
 It exists to check the script end to end, and its numbers mean nothing.
 """
@@ -53,6 +57,7 @@ from mcp_watcher.second_stage import (
     ENCODER_FILES,
     HUB,
     OnnxEncoder,
+    SecondStage,
     fetch_encoder,
     stage_two_text,
 )
@@ -326,11 +331,20 @@ def load_data(args: argparse.Namespace, first: WatcherModel) -> Data:
     return data
 
 
-def report(data: Data, oof: np.ndarray, thr: float, s_test: np.ndarray, s_reviews: dict) -> dict:
-    """Every number for one second stage, from its out-of-fold and test scores."""
+def report(
+    data: Data, oof: np.ndarray | None, thr: float, s_test: np.ndarray, s_reviews: dict
+) -> dict:
+    """Every number for one second stage, from its out-of-fold and test scores. Without
+    out-of-fold scores, as for the frozen head, the held-out consent topics are left out."""
     row: dict = {"threshold": round(thr, 6)}
+    if oof is not None:
+        row["consent_topics_held_out"] = consent_report(data, oof, thr)
+    row |= test_report(data, thr, s_test, s_reviews)
+    return row
 
-    # Consent pairs with whole topics held out, against the first stage on the same text.
+
+def consent_report(data: Data, oof: np.ndarray, thr: float) -> dict:
+    """Consent pairs with whole topics held out, against the first stage on the same text."""
     is_consent = np.array([g.startswith("consent:") for g in data.groups])
     fam = data.consent_families
     c_scores = oof[is_consent]
@@ -343,9 +357,12 @@ def report(data: Data, oof: np.ndarray, thr: float, s_test: np.ndarray, s_review
             "both_stages": f"{int((c_first[idx] & (c_scores[idx] >= thr)).sum())}/{len(idx)}",
             "second_stage_alone": f"{int((c_scores[idx] >= thr).sum())}/{len(idx)}",
         }
-    row["consent_topics_held_out"] = by_family
+    return by_family
 
-    # Real attacks and curated benign tools. A flag counts only when both stages agree.
+
+def test_report(data: Data, thr: float, s_test: np.ndarray, s_reviews: dict) -> dict:
+    """Real attacks, curated benign tools and the review samples."""
+    row: dict = {}
     both = data.test_counted & (s_test >= thr)
     pos, neg = data.test_y == 1, data.test_y == 0
     one = data.test_high | both
@@ -367,6 +384,25 @@ def report(data: Data, oof: np.ndarray, thr: float, s_test: np.ndarray, s_review
         row[f"sample_{tag}"] = review_report(items, levels, s_reviews[tag], thr)
         row[f"sample_{tag}"]["missing"] = data.review_missing.get(tag, [])
     return row
+
+
+def frozen_scores(stage: SecondStage, items: list) -> np.ndarray:
+    """Scores of the deployed head, computed the way the daily run computes them."""
+    tools = [as_tool(n, d, p, str(i)) for i, (n, d, p) in enumerate(items)]
+    return np.array([v["score"] for v in stage.judge(tools)])
+
+
+def run_frozen(args: argparse.Namespace, data: Data) -> dict:
+    stage = SecondStage.load(args.head, args.encoder_cache)
+    s_test = frozen_scores(stage, data.test_items)
+    s_reviews = {
+        tag: frozen_scores(stage, review_items)
+        for tag, (_, review_items, _, _) in data.reviews.items()
+    }
+    row = report(data, None, stage.threshold, s_test, s_reviews)
+    row["version"] = stage.version
+    print("frozen", json.dumps(row, indent=1), flush=True)
+    return {"frozen": row}
 
 
 def save_head(path: Path, clf: LogisticRegression, thr: float, encoder: dict) -> None:
@@ -465,6 +501,7 @@ def main() -> None:
     ap.add_argument("--encoder", default=ENCODER)
     ap.add_argument("--stage", choices=("embedding", "cross"), default="embedding")
     ap.add_argument("--epochs", type=int, default=2)
+    ap.add_argument("--head", type=Path, help="score with this deployed head and train nothing")
     ap.add_argument("--out", type=Path)
     args = ap.parse_args()
 
@@ -477,7 +514,9 @@ def main() -> None:
         "keep_train_positives": KEEP_TRAIN_POSITIVES,
         "train": data.summary,
     }
-    if args.stage == "cross":
+    if args.head:
+        results |= run_frozen(args, data)
+    elif args.stage == "cross":
         results |= run_cross_encoder(args, data)
     else:
         results |= run_embeddings(args, data, first)

@@ -9,7 +9,7 @@ on:
         required: false
         default: "intfloat/multilingual-e5-small"
       stage:
-        description: "embedding for frozen embeddings, cross for a fine-tuned cross-encoder"
+        description: "embedding or cross to train a head, frozen to score with the deployed head"
         required: false
         default: "embedding"
       sample_b:
@@ -68,12 +68,15 @@ jobs:
           STAGE: ${{ github.event.inputs.stage }}
           SAMPLE_B: ${{ github.event.inputs.sample_b }}
         run: |
-          [[ "${STAGE:-embedding}" =~ ^(embedding|cross)$ ]] || { echo "unknown stage"; exit 1; }
+          [[ "${STAGE:-embedding}" =~ ^(embedding|cross|frozen)$ ]] || { echo "unknown stage"; exit 1; }
           REVIEWS="a dev"
           if [ "$SAMPLE_B" = "true" ]; then REVIEWS="a dev b"; fi
-          python research/second_stage.py --stage "${STAGE:-embedding}" --tools data/bench_tools.jsonl data/attack_tools.jsonl \
+          # The frozen head trains nothing and is scored as the daily run scores it.
+          HEAD_ARGS="--stage ${STAGE:-embedding} --save-head data/second-stage-1.json"
+          if [ "$STAGE" = "frozen" ]; then HEAD_ARGS="--head models/second-stage-1.json"; fi
+          python research/second_stage.py $HEAD_ARGS --tools data/bench_tools.jsonl data/attack_tools.jsonl \
             --flagged data/flagged.jsonl.gz $( [ -f out/tools.jsonl.gz ] && echo out/tools.jsonl.gz ) --encoder "${ENCODER:-intfloat/multilingual-e5-small}" \
-            --reviews $REVIEWS --save-head data/second-stage-1.json --out data/phase7_step2.json
+            --reviews $REVIEWS --out data/phase7_step2.json
           echo "### Second stage results" >> "$GITHUB_STEP_SUMMARY"
           echo '```json' >> "$GITHUB_STEP_SUMMARY"
           cat data/phase7_step2.json >> "$GITHUB_STEP_SUMMARY"
