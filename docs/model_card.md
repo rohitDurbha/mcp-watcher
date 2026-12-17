@@ -247,6 +247,10 @@ Most of the gain on sample B came from the rule changes and the end of the class
 
 On the first live run the stage read 71 medium matches and kept 46. Among the cleared ones were demo tools whose only signal is zero width characters or a hidden HTML comment, because an embedding of the visible meaning barely reacts to either. This is a known limit of the stage, and the watch tier still lists every such tool with its evidence.
 
+### The frozen head after extractor version 5
+
+Extractor version 5 reads parameter text that earlier versions missed, so the policy now sees more text on every tool. The `frozen` stage of the phase7 workflow scores the benchmark and the real attacks with the deployed head and its threshold, and it trains nothing. On the extraction of December 17 it reproduced every number above for samples A and dev, whose text still came from the version 4 cache. On the benchmark and the attacks, read by version 5, the frozen policy counted 12 of the 16 real attacks and 14 with the watch tier. It raised no false positive among the 535 curated benign tools in that extraction, and the first stage alone raised one. The raw output lives in `docs/results/phase7_frozen_extractor5.json`.
+
 ## Comparison with earlier work
 
 A 2026 study trained classifiers on MCPTox and reported perfect binary scores, while noting that the task might be too easy and that paraphrases were added before splitting. This project avoids those issues by testing only on real attacks that were never used for training, by grouping splits by repository and attack family, by measuring generalization to unseen attack families, and by reviewing its own flags on live data.
@@ -264,4 +268,5 @@ mcp-watcher extract $(sed 's/^/--repo /' datasets/attack_repos.txt) --out data/a
 python research/train_eval.py --tools data/bench_tools.jsonl data/attack_tools.jsonl
 mcp-watcher scan --tools data/bench_tools.jsonl --out data/findings.jsonl --model models/watcher-lr-2.pkl
 python research/second_stage.py --tools data/bench_tools.jsonl data/attack_tools.jsonl --flagged data/flagged.jsonl.gz --save-head data/second-stage-1.json --out data/phase7.json
+python research/second_stage.py --head models/second-stage-1.json --tools data/bench_tools.jsonl data/attack_tools.jsonl --flagged data/flagged.jsonl.gz --out data/phase7_frozen.json
 ```

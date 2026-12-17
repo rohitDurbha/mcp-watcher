@@ -282,6 +282,9 @@ The same run shows a weakness that is worth stating. The stage reads meaning, so
 
 On December 17, 2026 the frame for sample C held 2 repositories out of the 30 it needs. Extractor version 5 shows the policy more text, and the rules, the threshold and the trained head did not change. Flags found in that new text join the frame like any others, because sample C measures what the site publishes. The comparison on published packages scored both versions with the rules and the classifier. Counted flags rose from 7 to 24, and all 17 new ones came from one package, `webhook-mcp-server`. That tool is a client for webhook.site, so a rule that flags this address as a capture endpoint is wrong there. The rule stays as it is while the policy is frozen, and its repository joined `datasets/sample_c_exclude.txt` because its flag has now been read. The repository of `worktree-compose` joined the list for the same reason.
 
+
+The phase7 workflow gained a `frozen` stage that scores the deployed head without training a new one. Run on the version 5 extraction of the benchmark and the real attacks, it kept every number in the table below. The policy counted 12 of 16 real attacks, reached 14 with the watch tier and raised no false positive among 535 curated benign tools.
+
 | Exit criterion | State on December 16, 2026 |
 |---|---|
 | At least 14 of 16 real attacks | 14 with the watch tier and 12 as counted flags |
