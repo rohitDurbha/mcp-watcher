@@ -33,7 +33,7 @@ from .scoring import score_tools, tool_from_row
 from .second_stage import SecondStage, apply_second_stage
 
 # Bump whenever a change to extraction could change its output, so cached repos rescan.
-EXTRACTOR_VERSION = "4"
+EXTRACTOR_VERSION = "5"
 FLAGGED = ("medium", "high")
 PUBLISHED = ("watch", *FLAGGED)  # the watch tier is shown for review but never counted
 PROGRESS_EVERY = 100

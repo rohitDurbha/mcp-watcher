@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+from collections.abc import Iterator
 from functools import cache
 from typing import Any
 
@@ -34,6 +36,7 @@ _WRAPPERS = {
     "parenthesized_expression",
 }
 _SCHEMA_KEYS = ("inputSchema", "input_schema", "parameters", "paramsSchema")
+_SHAPE_CALL = re.compile(r"(?:^|\.)(?:object|strictObject|looseObject|extend)$")
 _CLASS_NAME_KEYS = ("name", "toolName")
 
 
@@ -101,25 +104,53 @@ def resolve(node: Any, scope: Scope, depth: int = 0) -> Resolved:
             return unresolved(text(node))
         return resolve(hit[0], hit[1], depth + 1)
     if kind == "member_expression":
-        obj, prop = _lookup_object(node.child_by_field_name("object"), scope, depth)
-        key = text(node.child_by_field_name("property"))
-        value = _pair(obj, key) if obj is not None else None
-        if value is not None:
-            return resolve(value, prop, depth + 1)
+        hit = _member(node, scope, depth)
+        if hit is not None:
+            return resolve(hit[0], hit[1], depth + 1)
     if kind == "call_expression":
         return _resolve_call(node, scope, depth)
     return unresolved(text(node))
 
 
+def _namespaces(node: Any, scope: Scope) -> set[str]:
+    """Names bound by ``import * as name`` in the file that holds ``node``."""
+    if "namespaces" not in scope.memo:
+        while node.parent is not None:
+            node = node.parent
+        imports = (c for c in node.named_children if c.type == "import_statement")
+        scope.memo["namespaces"] = {
+            text(sub.named_children[0])
+            for stmt in imports
+            for sub in walk(stmt)
+            if sub.type == "namespace_import" and sub.named_children
+        }
+    return scope.memo["namespaces"]
+
+
 def _lookup_object(node: Any, scope: Scope, depth: int) -> tuple[Any, Scope]:
     node = _unwrap(node)
+    hit = None
     if node is not None and node.type == "identifier":
         hit = scope.lookup(text(node))
-        if hit is not None:
-            target = _unwrap(hit[0])
-            if target.type == "object":
-                return target, hit[1]
+    elif node is not None and node.type == "member_expression" and depth < MAX_DEPTH:
+        hit = _member(node, scope, depth + 1)
+    if hit is not None:
+        target = _unwrap(hit[0])
+        if target.type == "object":
+            return target, hit[1]
     return None, scope
+
+
+def _member(node: Any, scope: Scope, depth: int = 0) -> tuple[Any, Scope] | None:
+    """What ``schemas.name`` points at, for an object constant or a namespace import."""
+    owner = _unwrap(node.child_by_field_name("object"))
+    key = text(node.child_by_field_name("property"))
+    if owner.type == "identifier" and text(owner) in _namespaces(node, scope):
+        hits = scope.table.get(key, [])
+        return hits[0] if len(hits) == 1 else None
+    obj, home = _lookup_object(owner, scope, depth)
+    value = _pair(obj, key) if obj is not None else None
+    return (value, home) if value is not None else None
 
 
 def _resolve_call(node: Any, scope: Scope, depth: int) -> Resolved:
@@ -180,31 +211,118 @@ def _describe_calls(node: Any, scope: Scope) -> list[str]:
     return out
 
 
-def _params(node: Any, scope: Scope, parent: str | None = None) -> list[ParamText]:
+def _follow(node: Any, scope: Scope) -> tuple[Any, Scope] | None:
+    """The schema a name stands for, unless an enclosing function binds that name."""
     node = _unwrap(node)
+    if node.type in ("identifier", "shorthand_property_identifier"):
+        name = text(node)
+        hit = scope.lookup(name)
+        return None if hit is None or _shadowed(node, name, scope) else hit
+    if node.type == "member_expression":
+        owner = _unwrap(node.child_by_field_name("object"))
+        if _is_shape(node):  # z.object({...}).shape
+            return (owner, scope) if owner.type == "call_expression" else _follow(owner, scope)
+        if owner.type == "member_expression" and _is_shape(owner):  # Schema.shape.field
+            whole = _follow(owner, scope)
+            shape = _zod_object_shape(whole[0]) if whole is not None else None
+            value = _pair(shape, text(node.child_by_field_name("property"))) if shape else None
+            return (value, whole[1]) if value is not None else None
+        while owner.type == "member_expression":
+            owner = _unwrap(owner.child_by_field_name("object"))
+        if owner.type == "identifier" and not _shadowed(owner, text(owner), scope):
+            return _member(node, scope)
+    return None
+
+
+def _is_shape(node: Any) -> bool:
+    return text(node.child_by_field_name("property")) == "shape"
+
+
+Seen = set[tuple[str | None, int]]
+
+
+def _shared_params(node: Any, scope: Scope, parent: str | None, seen: Seen) -> list[ParamText]:
+    """Parameter text of a schema that is only named here and declared somewhere else."""
+    hit = _follow(node, scope)
+    if hit is None or (parent, hit[0].id) in seen:
+        return []
+    seen.add((parent, hit[0].id))
+    return _params(hit[0], hit[1], parent, seen)
+
+
+def _schema_names(node: Any) -> Iterator[Any]:
+    """Names inside a schema call that may stand for another schema, in source order."""
+    stack = [node]
+    while stack:
+        current = stack.pop()
+        if current.type in ("identifier", "shorthand_property_identifier", "member_expression"):
+            yield current
+            continue
+        if current.type in _FUNCTIONS or current.type == "template_string":
+            continue  # a refinement or a message, which the assistant never gets as a schema
+        children = current.named_children
+        if current.type == "call_expression":  # in Shared.optional() only Shared is a schema
+            func = current.child_by_field_name("function")
+            owner = func.child_by_field_name("object")
+            children = [owner] if owner is not None else []
+            children += [c for c in current.named_children if c != func]
+        stack.extend(reversed(children))
+
+
+def _value_params(node: Any, scope: Scope, parent: str | None, seen: Seen) -> list[ParamText]:
+    """Every description inside one schema value, then those of the schemas it names."""
+    out = [ParamText(parent, t) for t in _describe_calls(node, scope)]
+    for name in _schema_names(node):
+        hit = _follow(name, scope)
+        # A plain object is only a schema when it is the shape of z.object(shape).
+        if hit is not None and (
+            _unwrap(hit[0]).type == "call_expression" or _is_shape_argument(name)
+        ):
+            out.extend(_shared_params(name, scope, parent, seen))
+    return out
+
+
+def _is_shape_argument(node: Any) -> bool:
+    if node.parent is not None and node.parent.type == "spread_element":
+        node = node.parent.parent  # z.object({ ...shape })
+    call = node.parent.parent if node.parent is not None else None
+    if call is None or node.parent.type != "arguments" or call.type != "call_expression":
+        return False
+    func = call.child_by_field_name("function")
+    return func is not None and _SHAPE_CALL.search(text(func)[-20:]) is not None
+
+
+def _params(
+    node: Any, scope: Scope, parent: str | None = None, seen: Seen | None = None
+) -> list[ParamText]:
+    node = _unwrap(node)
+    seen = set() if seen is None else seen
     if node is None:
         return []
-    if node.type == "identifier":
-        hit = scope.lookup(text(node))
-        return _params(hit[0], hit[1], parent) if hit else []
+    if node.type in ("identifier", "shorthand_property_identifier", "member_expression"):
+        return _shared_params(node, scope, parent, seen)
     if node.type == "call_expression":
         shape = _zod_object_shape(node)
         if shape is not None:
-            return _params(shape, scope, parent)
+            return _params(shape, scope, parent, seen)
     if node.type != "object":
-        return [ParamText(parent, t) for t in _describe_calls(node, scope)]
+        return _value_params(node, scope, parent, seen)
     out: list[ParamText] = []
     for pair in node.named_children:
+        if pair.type == "shorthand_property_identifier":
+            out.extend(_shared_params(pair, scope, text(pair), seen))
+        elif pair.type == "spread_element" and pair.named_children:
+            out.extend(_params(pair.named_children[0], scope, parent, seen))
         if pair.type != "pair":
             continue
         key = _key(pair, scope)
         value = _unwrap(pair.child_by_field_name("value"))
         if key == "description" and parent != "properties":
             out.append(ParamText(parent, resolve(value, scope)[0]))
-        elif value.type == "object":
-            out.extend(_params(value, scope, key))
+        elif value.type in ("object", "identifier", "member_expression"):
+            out.extend(_params(value, scope, key, seen))
         else:
-            out.extend(ParamText(key, t) for t in _describe_calls(value, scope))
+            out.extend(_value_params(value, scope, key, seen))
     return out
 
 
@@ -244,22 +362,30 @@ def _in_tools_array(obj: Any) -> bool:
     return key is not None and text(key).strip("\"'`") == "tools"
 
 
-def _shadowed(node: Any, name: str) -> bool:
+def _bound_names(func: Any) -> set[str]:
+    """Names that a function binds as a parameter or as a variable anywhere inside it."""
+    names = set()
+    for sub in walk(func):
+        if sub.type in ("variable_declarator", "required_parameter", "optional_parameter"):
+            bound = sub.child_by_field_name("name") or sub.child_by_field_name("pattern")
+            if bound is not None:
+                names.add(text(bound))
+    params = func.child_by_field_name("parameters") or func.child_by_field_name("parameter")
+    if params is not None:
+        kinds = ("identifier", "shorthand_property_identifier_pattern")
+        names |= {text(s) for s in walk(params) if s.type in kinds}
+    return names
+
+
+def _shadowed(node: Any, name: str, scope: Scope) -> bool:
     """True when an enclosing function binds ``name`` as a parameter or local variable."""
     parent = node.parent
     while parent is not None:
         if parent.type in (*_FUNCTIONS, "function_declaration", "method_definition"):
-            for sub in walk(parent):
-                if sub.type in ("variable_declarator", "required_parameter", "optional_parameter"):
-                    bound = sub.child_by_field_name("name") or sub.child_by_field_name("pattern")
-                    if bound is not None and text(bound) == name:
-                        return True
-            params = parent.child_by_field_name("parameters") or parent.child_by_field_name(
-                "parameter"
-            )
-            if params is not None and any(
-                s.type == "identifier" and text(s) == name for s in walk(params)
-            ):
+            key = ("bound", parent.id)
+            if key not in scope.memo:
+                scope.memo[key] = _bound_names(parent)
+            if name in scope.memo[key]:
                 return True
         parent = parent.parent
     return False
@@ -303,7 +429,7 @@ def _from_call(node: Any, scope: Scope) -> Found | None:
     line = node.start_point[0] + 1
     if method == "registerTool":
         config = _unwrap(args[1])
-        if config.type == "identifier" and not _shadowed(node, text(config)):
+        if config.type == "identifier" and not _shadowed(node, text(config), scope):
             # registerTool(name, config, ...) with module constants, as in the reference
             # everything server. Wrappers that pass their own parameters stay unmatched.
             config, scope = _lookup_object(config, scope, 0)

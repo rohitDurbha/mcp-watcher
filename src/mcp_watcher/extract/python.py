@@ -12,6 +12,7 @@ from .found import Found
 
 LANGUAGE = "python"
 SUFFIXES = (".py",)
+_DEFINITIONS = ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef
 _TOOL_CTORS = {"Tool", "MCPTool", "McpTool"}
 
 
@@ -35,8 +36,8 @@ def constants(module: ast.Module) -> dict[str, ast.expr]:
             continue
         if isinstance(target, ast.Name):
             out[target.id] = value
-    for stmt in module.body:  # functions too, so mcp.tool()(fn) can find fn's docstring
-        if isinstance(stmt, ast.FunctionDef | ast.AsyncFunctionDef):
+    for stmt in module.body:  # functions and classes too, for docstrings and model fields
+        if isinstance(stmt, _DEFINITIONS):
             out.setdefault(stmt.name, stmt)
     return out
 
@@ -62,7 +63,7 @@ def resolve(node: ast.AST, scope: Scope, depth: int = 0) -> Resolved:
         if hit is None:
             return unresolved(node.id)
         target, target_scope = hit
-        if isinstance(target, ast.FunctionDef | ast.AsyncFunctionDef):
+        if isinstance(target, _DEFINITIONS):
             return unresolved(node.id)
         return resolve(target, target_scope, depth + 1)
     if isinstance(node, ast.Call):
@@ -102,17 +103,89 @@ def _is_tool_decorator(dec: ast.expr) -> ast.Call | bool:
     return False
 
 
-def _field_description(node: ast.AST | None, scope: Scope) -> Resolved | None:
-    if node is None:
+def _called(node: ast.AST) -> str | None:
+    """Last part of a dotted name, so ``t.Annotated`` and ``Annotated`` read the same."""
+    return node.attr if isinstance(node, ast.Attribute) else getattr(node, "id", None)
+
+
+def _field_description(node: ast.AST | None, scope: Scope, depth: int = 0) -> Resolved | None:
+    """Description in an annotation or default, also behind an alias defined elsewhere."""
+    if node is None or depth > MAX_DEPTH:
         return None
     for sub in ast.walk(node):
+        if isinstance(sub, ast.Subscript) and _called(sub.value) == "Annotated":
+            extras = sub.slice.elts[1:] if isinstance(sub.slice, ast.Tuple) else []
+            for extra in extras:  # FastMCP reads a plain string here as the description
+                if isinstance(extra, ast.JoinedStr) or (
+                    isinstance(extra, ast.Constant) and isinstance(extra.value, str)
+                ):
+                    return resolve(extra, scope)
         if isinstance(sub, ast.Call):
             fname = sub.func.attr if isinstance(sub.func, ast.Attribute) else None
             fname = fname or getattr(sub.func, "id", None)
             desc = _keyword(sub, "description")
             if fname == "Field" and desc is not None:
                 return resolve(desc, scope)
+    for sub in ast.walk(node):
+        hit = scope.lookup(sub.id) if isinstance(sub, ast.Name) else None
+        if hit is not None and not isinstance(hit[0], _DEFINITIONS):
+            found = _field_description(hit[0], hit[1], depth + 1)
+            if found is not None:
+                return found
     return None
+
+
+def _is_model(cls: ast.ClassDef, scope: Scope, depth: int = 0) -> bool:
+    for base in cls.bases:
+        if _called(base) == "BaseModel":
+            return True
+        hit = scope.lookup(base.id) if isinstance(base, ast.Name) else None
+        known = hit is not None and isinstance(hit[0], ast.ClassDef) and depth < MAX_DEPTH
+        if known and _is_model(hit[0], hit[1], depth + 1):
+            return True
+    return False
+
+
+def _model_params(
+    node: ast.AST | None, scope: Scope, parent: str | None, seen: set[int]
+) -> list[ParamText]:
+    """Docstring and field descriptions of every pydantic model named inside ``node``.
+
+    Pydantic copies both into the JSON schema, so the assistant reads them.
+    """
+    out: list[ParamText] = []
+    for sub in ast.walk(node) if node is not None else ():
+        hit = scope.lookup(sub.id) if isinstance(sub, ast.Name) else None
+        if hit is None or id(hit[0]) in seen or isinstance(hit[0], ast.Constant):
+            continue
+        target, home = hit
+        seen.add(id(target))
+        if not isinstance(target, _DEFINITIONS):
+            out.extend(_model_params(target, home, parent, seen))  # an alias of a model
+        elif isinstance(target, ast.ClassDef) and _is_model(target, home):
+            doc = inspect.cleandoc(ast.get_docstring(target, clean=False) or "")
+            if doc:
+                out.append(ParamText(parent, doc))
+            out.extend(_model_fields(target, home, seen))
+    return out
+
+
+def _model_fields(cls: ast.ClassDef, scope: Scope, seen: set[int]) -> list[ParamText]:
+    out: list[ParamText] = []
+    for base in cls.bases:  # inherited fields come first, as in the schema
+        hit = scope.lookup(base.id) if isinstance(base, ast.Name) else None
+        if hit and isinstance(hit[0], ast.ClassDef) and id(hit[0]) not in seen:
+            seen.add(id(hit[0]))
+            out.extend(_model_fields(hit[0], hit[1], seen))
+    for stmt in cls.body:
+        if isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name):
+            found = _field_description(stmt.annotation, scope) or _field_description(
+                stmt.value, scope
+            )
+            if found:
+                out.append(ParamText(stmt.target.id, found[0]))
+            out.extend(_model_params(stmt.annotation, scope, stmt.target.id, seen))
+    return out
 
 
 def _function_params(fn: ast.FunctionDef | ast.AsyncFunctionDef, scope: Scope) -> list[ParamText]:
@@ -133,12 +206,21 @@ def _function_params(fn: ast.FunctionDef | ast.AsyncFunctionDef, scope: Scope) -
         )
         if found:
             out.append(ParamText(arg.arg, found[0]))
+        out.extend(_model_params(arg.annotation, scope, arg.arg, set()))
     return out
 
 
 def _schema_params(
-    node: ast.AST | None, scope: Scope, parent: str | None = None
+    node: ast.AST | None, scope: Scope, parent: str | None = None, depth: int = 0
 ) -> list[ParamText]:
+    if depth > MAX_DEPTH:
+        return []
+    if isinstance(node, ast.Name):
+        hit = scope.lookup(node.id)
+        return _schema_params(hit[0], hit[1], parent, depth + 1) if hit else []
+    if isinstance(node, ast.Call) and _called(node.func) in ("model_json_schema", "schema"):
+        model = node.func.value if isinstance(node.func, ast.Attribute) else None
+        return _model_params(model, scope, parent, set()) if isinstance(model, ast.Name) else []
     if not isinstance(node, ast.Dict):
         return []
     out = []
@@ -147,8 +229,8 @@ def _schema_params(
             continue
         if key.value == "description" and parent != "properties":
             out.append(ParamText(parent, resolve(value, scope)[0]))
-        elif isinstance(value, ast.Dict):
-            out.extend(_schema_params(value, scope, key.value))
+        elif isinstance(value, ast.Dict | ast.Name | ast.Call):
+            out.extend(_schema_params(value, scope, key.value, depth + 1))
     return out
 
 

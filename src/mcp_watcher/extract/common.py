@@ -66,6 +66,7 @@ class Scope:
 
     local: dict[str, Any]
     table: dict[str, list[tuple[Any, Scope]]] = field(default_factory=dict)
+    memo: dict[Any, Any] = field(default_factory=dict)  # per-file facts that are slow to find
 
     def lookup(self, name: str) -> tuple[Any, Scope] | None:
         if name in self.local:

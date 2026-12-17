@@ -306,3 +306,96 @@ def test_tools_json_manifest_when_source_declares_none():
 def test_tools_json_is_ignored_when_source_declares_tools():
     tools = extract_repo(FIXTURES / "manifest_with_source", repo_url="r", commit="c").tools
     assert [t.name for t in tools] == ["from_source"]
+
+
+# Parameter text that lives outside the tool declaration. An assistant reads all of it, so
+# text the extractor cannot follow is text the scanner never sees.
+
+
+@pytest.fixture(scope="module")
+def py_shared():
+    return by_name(extract_repo(FIXTURES / "python4", repo_url="r", commit="c").tools)
+
+
+@pytest.fixture(scope="module")
+def ts_shared():
+    return by_name(extract_repo(FIXTURES / "ts5", repo_url="r", commit="c").tools)
+
+
+def param_texts(tool):
+    return [(p.name, p.text) for p in tool.params]
+
+
+def test_python_annotation_alias_carries_its_description(py_shared):
+    assert param_texts(py_shared["git_diff"]) == [
+        ("repo_path", "The path to the Git repository."),
+        ("context_lines", "Lines to show, at most 500."),
+    ]
+    assert py_shared["git_diff"].line == 38
+
+
+def test_python_annotated_with_a_shared_field_or_a_plain_string(py_shared):
+    assert param_texts(py_shared["save"]) == [
+        ("target", "Where to save the result."),
+        ("mode", "How to save"),
+    ]
+
+
+FETCH = ["Parameters for fetching a URL.", "Cursor from the last call", "URL to fetch"]
+
+
+def test_python_model_schema_gives_the_model_text(py_shared):
+    assert param_texts(py_shared["fetch"]) == list(zip([None, "cursor", "url"], FETCH, strict=True))
+    assert param_texts(py_shared["note"]) == [("note", "Text of the note")]
+
+
+def test_python_model_as_a_parameter_type(py_shared):
+    """Only models reach the assistant, so a plain class such as Settings stays out."""
+    named = zip(["request", "cursor", "url"], FETCH, strict=True)
+    assert param_texts(py_shared["fetch_many"]) == list(named)
+
+
+def test_ts_shared_schema_constants_are_followed(ts_shared):
+    assert param_texts(ts_shared["read_graph"]) == [
+        ("entityTypes", "Entity types to keep"),
+        ("workspace", "Workspace to act on"),
+        ("limit", "Most rows to return"),
+    ]
+    assert param_texts(ts_shared["add_tasks"]) == [
+        ("tasks", "Tasks to add"),
+        ("title", "Title of the task"),
+    ]
+
+
+def test_ts_spread_shape_namespace_and_converter_are_followed(ts_shared):
+    assert param_texts(ts_shared["search"]) == [
+        ("query", "Keywords to search for"),
+        ("page", "Page number"),
+    ]
+    assert param_texts(ts_shared["get_post"]) == [("post_id", "Post ID from list_posts")]
+    assert param_texts(ts_shared["update_limit"]) == [
+        ("credit_limit", "Credit limit in whole credits")
+    ]
+    assert param_texts(ts_shared["delete_entry"]) == [("id", "Entry to delete")]
+
+
+def test_ts_name_bound_by_the_enclosing_function_is_not_followed(ts_shared):
+    assert param_texts(ts_shared["wrapped"]) == []
+
+
+def test_ts_one_field_of_a_shared_shape_brings_only_its_own_text(ts_shared):
+    assert param_texts(ts_shared["get_page"]) == [
+        ("title", "Title of the task"),
+        ("id", "Entry to delete"),
+    ]
+
+
+def test_ts_one_field_is_not_replaced_by_the_whole_shape(tmp_path):
+    (tmp_path / "server.ts").write_text(
+        "const Page = z.object({ page: z.number().describe('Page'), size: z.number()"
+        ".describe('Size') });\n"
+        "server.registerTool('list', { description: 'Lists.', inputSchema: "
+        "{ page: Page.shape.page, rows: Page.shape.size.optional(), other: Page.shape.gone } }, h);"
+    )
+    (tool,) = extract_repo(tmp_path, repo_url="r", commit="c").tools
+    assert param_texts(tool) == [("page", "Page"), ("rows", "Size")]

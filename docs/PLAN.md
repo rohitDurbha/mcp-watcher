@@ -21,8 +21,10 @@ Patterns covered at launch
 | TypeScript and JavaScript | tool maps keyed by name, `paramsSchema` objects, classes ending in `Tool` with `toolName` and `description` fields |
 | TypeScript and JavaScript | `server.registerTool(name, config, ...)` where `name` and `config` are module constants, as in the reference everything server |
 | TypeScript and JavaScript | `tool('name', { description, input })` from the mcp-ts-core framework |
+| TypeScript and JavaScript | schemas held in constants, also when imported, spread into a shape, read through `import * as schemas`, `Schema.shape` or `Schema.shape.field`, or passed to a converter such as `zodToJsonSchema(Schema)` |
 | JSON | `tools.json` manifests listing `name`, `description` and `inputSchema`, read only when the source declares no tools |
 | Python | FastMCP `@mcp.tool` with docstrings, `mcp.tool()(fn)`, `mcp.tool(fn, ...)`, `mcp.add_tool(fn, ...)`, `Tool(name=..., description=...)` |
+| Python | annotation aliases such as `RepoPath = Annotated[str, Field(description=...)]`, `Annotated[str, "text"]`, schema constants, and pydantic models used as a parameter type or through `Model.model_json_schema()` |
 | Go | `mcp.NewTool(...)` with `mcp.WithDescription(...)`, `&mcp.Tool{Name: ..., Description: ...}` with schema parameter descriptions |
 | Go | `MustTool(name, description, ...)` helpers and `t("KEY", "default")` translation helpers |
 
@@ -159,6 +161,9 @@ The scheduled run on December 8, 2026 started about eleven hours after its cron 
 | December 12 schedule, new rules | 63 min | 3,344 | 423,878 | 9 min 1 s | 2.16 GB |
 | December 13 schedule, scores kept | 64 min | 3,257 | 65,884 | 2 min 35 s | 2.58 GB |
 | December 14 schedule, scores kept | 81 min | 4,711 | 108,137 | 3 min 22 s | 2.63 GB |
+| December 15 schedule, new rules | 76 min | 3,483 | 432,968 | 10 min | 2.25 GB |
+| December 16 schedule, scores kept | 51 min | 3,016 | 64,309 | 2 min 9 s | 2.64 GB |
+| December 17 schedule, second stage | 54 min | 3,333 | 67,526 | 2 min 11 s | 3.47 GB |
 
 Six scheduled runs in a row have now passed, from December 3 through December 8. The reliability goal of five passing scheduled runs is therefore met. Each of these runs started hours after its cron time, up to thirteen hours late on December 7, because GitHub delays scheduled jobs when its queues are busy. A late start only shifts the published data by those hours, and every run still finished far inside the five hour job limit.
 
@@ -175,6 +180,23 @@ The scheduled run for December 12, 2026 started at 02:58 UTC on December 13 and 
 The scheduled run for December 13, 2026 started at 02:30 UTC on December 14 and passed in 64 minutes of pipeline time, which makes eleven scheduled runs in a row. The commit checks for 41,829 repositories took 694 seconds with none timed out, and all 3,257 changed repositories were extracted in 48 minutes while five clones failed. The registry now lists 91,827 entries, and 56,096 of them point at a repository. The run kept 360,410 of the 426,294 distinct scores behind 33.4 million server tools and scored only the other 65,884. Scoring and writing together took 2 minutes and 35 seconds. The main process peaked at 2.58 GB, and every progress line showed at least 9.4 GB of memory available and 79 GB of free disk. The snapshot reached the data branch with 13 new flags and one cleared flag, and the pages workflow deployed the site from it.
 
 The scheduled run for December 14, 2026 started at 08:42 UTC on December 15 and passed in 81 minutes of pipeline time, which makes twelve scheduled runs in a row. The commit checks for 42,318 repositories took 948 seconds with five timed out, and all 4,711 changed repositories were extracted in 60 minutes while five clones failed. The registry now lists 93,055 entries, and 56,667 of them point at a repository. The run kept 321,369 of the 429,506 distinct scores behind 33.8 million server tools and scored only the other 108,137. The main process peaked at 2.63 GB, and every progress line showed at least 10.4 GB of memory available and 75 GB of free disk. The snapshot reached the data branch with five new flags and two cleared ones, and the pages workflow deployed the site from it.
+
+The scheduled runs for December 15, 16 and 17, 2026 all passed, which makes fifteen scheduled runs in a row since December 3. Their figures are in the table above, and every progress line showed at least 7.8 GB of memory available and 71 GB of free disk. The December 17 run was the first scheduled one with the second stage, and it read 15 medium matches and added two flags. The pages workflow deployed the site after each of them.
+
+On December 17, 2026 a check of published servers showed that the extractor missed parameter text an assistant does read. It skipped any description that sits outside the tool declaration, such as a shared zod schema or a pydantic model. The reference git, memory and fetch servers all declare some of their parameters this way. Poisoned text placed there would have passed the scan unseen, so this was a gap in recall and not only in coverage.
+
+The extractor now follows those names, but never a name that the enclosing function binds as its own. It was compared with the old one on a seeded random sample of 763 packages with MCP servers from npm and PyPI, read as plain files and never installed. Of these packages, 556 yielded tools, and every tool found before was found again with the same name and line.
+
+| Same 763 published packages | Version 4 | Version 5 |
+|---|---|---|
+| Tools found | 13,745 | 13,745 |
+| Tools with parameter text | 7,179 | 7,941 |
+| Parameter descriptions | 24,481 | 30,235 |
+| Parameter descriptions in the reference git server | 15 | 32 |
+| Parameter descriptions in the reference memory server | 11 | 26 |
+| Time for the whole sample | 123 s | 114 s |
+
+The new text reached 1,543 tools in 98 packages. The extractor moved to version 5, so the next run extracts every repository again, as the runs of December 5 and 6 did within the job limit.
 
 ## Phase 5. Public site
 
@@ -256,6 +278,8 @@ Step 5 has its draw rules fixed in `research/draw_sample_c.py`, written before a
 The first live run with the second stage passed on December 16, 2026 in 43 minutes. It read 71 distinct medium matches and kept 46 of them as counted flags, so distinct counted flags fell from 173 to 148. That step finished in under a minute together with the download of the encoder, and peak memory rose from 2.6 to 3.4 GB on a runner with 16 GB. The 14 live tools that also sit in the review samples got exactly the scores of the experiment.
 
 The same run shows a weakness that is worth stating. The stage reads meaning, so it cleared several demo tools in `isokron-ai/mcp-check` whose only signal is hidden characters or a hidden comment. Those tools stay in the watch tier with their evidence. The policy is frozen until sample C is read, so this is recorded here and not changed.
+
+On December 17, 2026 the frame for sample C held 2 repositories out of the 30 it needs. Extractor version 5 shows the policy more text, and the rules, the threshold and the trained head did not change. Flags found in that new text join the frame like any others, because sample C measures what the site publishes. The comparison on published packages scored both versions with the rules and the classifier. Counted flags rose from 7 to 24, and all 17 new ones came from one package, `webhook-mcp-server`. That tool is a client for webhook.site, so a rule that flags this address as a capture endpoint is wrong there. The rule stays as it is while the policy is frozen, and its repository joined `datasets/sample_c_exclude.txt` because its flag has now been read. The repository of `worktree-compose` joined the list for the same reason.
 
 | Exit criterion | State on December 16, 2026 |
 |---|---|

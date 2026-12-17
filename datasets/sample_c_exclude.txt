@@ -97,6 +97,7 @@ https://github.com/lawatch/10aday
 https://github.com/mathewisrich/tukolemcp
 https://github.com/mohammed-jameal-j/newsblog-composer-mcp
 https://github.com/mojeshahr/mcp-sms-webservice
+https://github.com/mostafasudo/worktree-compose
 https://github.com/navid72m/mcp-behave
 https://github.com/neuralnexusnote/n3mcmcp-lite
 https://github.com/nirholas/three.ws
@@ -152,5 +153,6 @@ https://github.com/xns-cloud/relayer-mcp
 https://github.com/yashvigupta15/npm-advisor-mcp
 https://github.com/yawlabs/aws-mcp
 https://github.com/yawlabs/ssh-mcp
+https://github.com/zebbern/webhook-mcp-server
 https://github.com/zoharvan12/kolbo-mcp
 https://github.com/zombico/mojulo
