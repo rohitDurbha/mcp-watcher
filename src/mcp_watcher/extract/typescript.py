@@ -101,7 +101,12 @@ def resolve(node: Any, scope: Scope, depth: int = 0) -> Resolved:
     if kind == "identifier":
         hit = scope.lookup(text(node))
         if hit is None:
-            return unresolved(text(node))
+            local = _binding(node, text(node), scope)[1]
+            if local is not None:
+                value, ok = resolve(local, scope, depth + 1)
+                if ok or _is_text(_unwrap(local)):
+                    return value, ok
+            return unresolved(text(node))  # a short name reads better than computed code
         return resolve(hit[0], hit[1], depth + 1)
     if kind == "member_expression":
         hit = _member(node, scope, depth)
@@ -110,6 +115,13 @@ def resolve(node: Any, scope: Scope, depth: int = 0) -> Resolved:
     if kind == "call_expression":
         return _resolve_call(node, scope, depth)
     return unresolved(text(node))
+
+
+def _is_text(node: Any) -> bool:
+    """A template or a ``+`` chain, which shows its literal parts even when others stay open."""
+    if node.type == "binary_expression":
+        return text(node.child_by_field_name("operator")) == "+"
+    return node.type == "template_string"
 
 
 def _namespaces(node: Any, scope: Scope) -> set[str]:
@@ -216,8 +228,10 @@ def _follow(node: Any, scope: Scope) -> tuple[Any, Scope] | None:
     node = _unwrap(node)
     if node.type in ("identifier", "shorthand_property_identifier"):
         name = text(node)
-        hit = scope.lookup(name)
-        return None if hit is None or _shadowed(node, name, scope) else hit
+        bound, value = _binding(node, name, scope)
+        if bound:
+            return (value, scope) if value is not None else None
+        return scope.lookup(name)
     if node.type == "member_expression":
         owner = _unwrap(node.child_by_field_name("object"))
         if _is_shape(node):  # z.object({...}).shape
@@ -362,33 +376,51 @@ def _in_tools_array(obj: Any) -> bool:
     return key is not None and text(key).strip("\"'`") == "tools"
 
 
-def _bound_names(func: Any) -> set[str]:
-    """Names that a function binds as a parameter or as a variable anywhere inside it."""
-    names = set()
+_SCOPES = (*_FUNCTIONS, "function_declaration", "method_definition")
+
+
+def _bound_names(func: Any) -> dict[str, Any]:
+    """Names bound as a parameter or variable anywhere inside a function.
+
+    The value is the constant a name stands for, or None when the name is a parameter, is
+    declared twice or belongs to a function further inside.
+    """
+    names: dict[str, Any] = {}
     for sub in walk(func):
         if sub.type in ("variable_declarator", "required_parameter", "optional_parameter"):
             bound = sub.child_by_field_name("name") or sub.child_by_field_name("pattern")
-            if bound is not None:
-                names.add(text(bound))
+            if bound is None:
+                continue
+            owner = sub.parent
+            while owner.type not in _SCOPES:
+                owner = owner.parent
+            plain = sub.type == "variable_declarator" and owner == func
+            value = sub.child_by_field_name("value") if plain else None
+            names[text(bound)] = None if text(bound) in names else value
     params = func.child_by_field_name("parameters") or func.child_by_field_name("parameter")
     if params is not None:
         kinds = ("identifier", "shorthand_property_identifier_pattern")
-        names |= {text(s) for s in walk(params) if s.type in kinds}
+        names |= {text(s): None for s in walk(params) if s.type in kinds}
     return names
 
 
-def _shadowed(node: Any, name: str, scope: Scope) -> bool:
-    """True when an enclosing function binds ``name`` as a parameter or local variable."""
+def _binding(node: Any, name: str, scope: Scope) -> tuple[bool, Any]:
+    """Whether an enclosing function binds ``name``, and the constant it stands for there."""
     parent = node.parent
     while parent is not None:
-        if parent.type in (*_FUNCTIONS, "function_declaration", "method_definition"):
+        if parent.type in _SCOPES:
             key = ("bound", parent.id)
             if key not in scope.memo:
                 scope.memo[key] = _bound_names(parent)
             if name in scope.memo[key]:
-                return True
+                return True, scope.memo[key][name]
         parent = parent.parent
-    return False
+    return False, None
+
+
+def _shadowed(node: Any, name: str, scope: Scope) -> bool:
+    """True when an enclosing function binds ``name`` as a parameter or local variable."""
+    return _binding(node, name, scope)[0]
 
 
 def _from_tool_function(node: Any, args: list[Any], scope: Scope) -> Found | None:
@@ -512,4 +544,5 @@ def extract(root: Any, scope: Scope) -> list[Found]:
             hit = _from_class(node, scope)
         if hit is not None:
             found.append(hit)
+    scope.memo.clear()  # it points into this syntax tree, which would otherwise stay in memory
     return found

@@ -21,7 +21,7 @@ Patterns covered at launch
 | TypeScript and JavaScript | tool maps keyed by name, `paramsSchema` objects, classes ending in `Tool` with `toolName` and `description` fields |
 | TypeScript and JavaScript | `server.registerTool(name, config, ...)` where `name` and `config` are module constants, as in the reference everything server |
 | TypeScript and JavaScript | `tool('name', { description, input })` from the mcp-ts-core framework |
-| TypeScript and JavaScript | schemas held in constants, also when imported, spread into a shape, read through `import * as schemas`, `Schema.shape` or `Schema.shape.field`, or passed to a converter such as `zodToJsonSchema(Schema)` |
+| TypeScript and JavaScript | schemas and descriptions held in constants, also inside the registering function or when imported, spread into a shape, read through `import * as schemas`, `Schema.shape` or `Schema.shape.field`, or passed to a converter such as `zodToJsonSchema(Schema)` |
 | JSON | `tools.json` manifests listing `name`, `description` and `inputSchema`, read only when the source declares no tools |
 | Python | FastMCP `@mcp.tool` with docstrings, `mcp.tool()(fn)`, `mcp.tool(fn, ...)`, `mcp.add_tool(fn, ...)`, `Tool(name=..., description=...)` |
 | Python | annotation aliases such as `RepoPath = Annotated[str, Field(description=...)]`, `Annotated[str, "text"]`, schema constants, and pydantic models used as a parameter type or through `Model.model_json_schema()` |
@@ -190,13 +190,14 @@ The extractor now follows those names, but never a name that the enclosing funct
 | Same 763 published packages | Version 4 | Version 5 |
 |---|---|---|
 | Tools found | 13,745 | 13,745 |
-| Tools with parameter text | 7,179 | 7,941 |
-| Parameter descriptions | 24,481 | 30,235 |
+| Tools with parameter text | 7,179 | 8,064 |
+| Parameter descriptions | 24,481 | 30,738 |
 | Parameter descriptions in the reference git server | 15 | 32 |
 | Parameter descriptions in the reference memory server | 11 | 26 |
-| Time for the whole sample | 123 s | 114 s |
+| Fully resolved descriptions | 13,088 | 13,106 |
+| Time for the whole sample | 123 s | 112 s |
 
-The new text reached 1,543 tools in 98 packages. The extractor moved to version 5, so the next run extracts every repository again, as the runs of December 5 and 6 did within the job limit.
+The new text reached 1,748 tools in 105 packages. Constants declared inside the function that registers the tools are followed too, so a description built there is no longer a placeholder. The extractor moved to version 5, so the next run extracts every repository again, as the runs of December 5 and 6 did within the job limit.
 
 ## Phase 5. Public site
 

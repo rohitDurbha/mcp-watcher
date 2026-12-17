@@ -399,3 +399,24 @@ def test_ts_one_field_is_not_replaced_by_the_whole_shape(tmp_path):
     )
     (tool,) = extract_repo(tmp_path, repo_url="r", commit="c").tools
     assert param_texts(tool) == [("page", "Page"), ("rows", "Size")]
+
+
+def test_ts_constants_inside_the_enclosing_function_are_followed(ts_shared):
+    tool = ts_shared["list_files"]
+    assert (tool.description, tool.description_resolved) == ("Covers the last 30 days", True)
+    assert param_texts(tool) == [("file", "Name of the file")]
+
+
+def test_ts_function_parameters_and_other_functions_stay_unresolved(ts_shared):
+    tool = ts_shared["scoped"]
+    assert (tool.description, tool.description_resolved) == ("Uses {hint}", False)
+    assert param_texts(tool) == []
+
+
+def test_ts_a_computed_name_keeps_its_short_placeholder(tmp_path):
+    (tmp_path / "server.ts").write_text(
+        "function add(server, t) {\n  const toolName = t.alias ?? pick(t);\n"
+        "  server.registerTool(toolName, { description: 'Runs.', inputSchema: {} }, h);\n}\n"
+    )
+    (tool,) = extract_repo(tmp_path, repo_url="r", commit="c").tools
+    assert tool.name == "{toolName}"

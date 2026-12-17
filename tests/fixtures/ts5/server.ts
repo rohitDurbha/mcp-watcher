@@ -53,3 +53,19 @@ server.registerTool("get_page", {
   description: "Gets a page.",
   inputSchema: { title: Task.shape.title.optional(), id: DeleteSchema.shape.id },
 }, handler);
+
+// conduyt-mcp and premiere-pro-mcp build their tools inside one function like this.
+export function createServer(server, hint) {
+  const days = "30 days";
+  const note = "Covers the last " + days;
+  const fileName = z.string().describe("Name of the file");
+  const shape = { file: fileName, hint };
+  server.registerTool("list_files", { description: note, inputSchema: shape }, handler);
+  function nested() {
+    const inner = z.string().describe("Belongs to another function");
+  }
+  server.registerTool("scoped", {
+    description: "Uses " + hint,
+    inputSchema: { inner, limit: z.number() },
+  }, handler);
+}
