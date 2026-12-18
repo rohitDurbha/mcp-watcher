@@ -286,6 +286,7 @@ The same run shows a weakness that is worth stating. The stage reads meaning, so
 On December 17, 2026 the frame for sample C held 2 repositories out of the 30 it needs. Extractor version 5 shows the policy more text, and the rules, the threshold and the trained head did not change. Flags found in that new text join the frame like any others, because sample C measures what the site publishes. The comparison on published packages scored both versions with the rules and the classifier. Counted flags rose from 7 to 24, and all 17 new ones came from one package, `webhook-mcp-server`. That tool is a client for webhook.site, so a rule that flags this address as a capture endpoint is wrong there. The rule stays as it is while the policy is frozen, and its repository joined `datasets/sample_c_exclude.txt` because its flag has now been read. The repository of `worktree-compose` joined the list for the same reason.
 
 On December 18, 2026 the frame held 3 repositories with 5 counted flags, so it grows by about one repository a day. At that pace the draw needs about four more weeks. Almost every new flag from extractor version 5 landed in a repository that an earlier review had already read, and 89 such repositories now hold 167 of the 172 counted rows in the published flags file. The daily run now prints the size of the frame in its summary through `draw_sample_c.py --count-only`. That option only counts, so no flag in the frame is read before the draw.
+A daily run started by the push of that change printed a frame of 4 repositories with 6 counted flags the same evening.
 
 
 The phase7 workflow gained a `frozen` stage that scores the deployed head without training a new one. Run on the version 5 extraction of the benchmark and the real attacks, it kept every number in the table below. The policy counted 12 of 16 real attacks, reached 14 with the watch tier and raised no false positive among 535 curated benign tools.
@@ -305,6 +306,7 @@ The phase7 workflow gained a `frozen` stage that scores the deployed head withou
 
 - The labels for the December development sample in `datasets/registry_review_dev.json` were drafted from the tool text and wait for confirmation. Only one of them is a concern, and it is a telemetry tool in the watch tier that reports on the conversation without asking.
 - The labels for samples A and B were drafted from the tool text and evidence, and they still wait for confirmation.
+- Sample C grows by about one repository a day, so the draw is about four weeks away at the current pace. The frame could also take new flags from repositories that an earlier review read, as long as that tool itself was never read. Such a change would be decided after seeing only the frame size and never a flag, but it would still alter rules that were fixed in advance. The owner can keep the wait or approve the wider frame before any draw.
 
 ## Project name
 
