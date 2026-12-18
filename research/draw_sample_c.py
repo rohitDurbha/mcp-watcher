@@ -2,6 +2,9 @@
 
     python research/draw_sample_c.py --flagged data/flagged.jsonl.gz --out data/sample_c.json
 
+With --count-only the script prints the size of the frame and stops, so the daily run can
+report how close the draw is without drawing early or showing a single flag.
+
 The rules of the draw were fixed on December 16, 2026, the day the policy was frozen and
 before any flag in the frame was read. The frame holds every counted flag from a repository
 that no earlier review touched, with one tool per repository picked by a seeded shuffle. The
@@ -64,10 +67,14 @@ def main() -> None:
     ap.add_argument("--flagged", type=Path, required=True)
     ap.add_argument("--datasets", type=Path, default=Path("datasets"))
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--count-only", action="store_true", help="print the frame size, draw nothing")
     args = ap.parse_args()
     with gzip.open(args.flagged, "rt", encoding="utf-8") as fh:
         by_repo = frame((json.loads(line) for line in fh), excluded_repos(args.datasets))
-    print(f"{len(by_repo)} repositories with {sum(map(len, by_repo.values()))} counted flags")
+    counted = sum(map(len, by_repo.values()))
+    print(f"{len(by_repo)} repositories with {counted} counted flags, {MIN_REPOS} needed")
+    if args.count_only:
+        return
     if len(by_repo) < MIN_REPOS:
         raise SystemExit(f"sample C needs {MIN_REPOS} repositories, so nothing was drawn")
     args.out.parent.mkdir(parents=True, exist_ok=True)

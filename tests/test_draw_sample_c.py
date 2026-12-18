@@ -37,3 +37,19 @@ def test_every_earlier_review_is_excluded():
     excluded = sample_c.excluded_repos(ROOT / "datasets")
     assert len(excluded) > 156
     assert all(url == sample_c.repo_id(url) for url in excluded)
+
+
+def test_count_only_reports_the_frame_and_never_draws(tmp_path, monkeypatch, capsys):
+    import gzip
+    import json
+
+    flagged = tmp_path / "flagged.jsonl.gz"
+    rows = [flag(f"o/r{i}") for i in range(40)] + [flag("o/r0", "u", "high")]
+    with gzip.open(flagged, "wt", encoding="utf-8") as fh:
+        fh.writelines(json.dumps(r) + "\n" for r in rows)
+    out = tmp_path / "sample_c.json"
+    argv = ["draw", "--flagged", str(flagged), "--datasets", str(ROOT / "datasets")]
+    monkeypatch.setattr("sys.argv", [*argv, "--out", str(out), "--count-only"])
+    sample_c.main()
+    assert capsys.readouterr().out == "40 repositories with 41 counted flags, 30 needed\n"
+    assert not out.exists()

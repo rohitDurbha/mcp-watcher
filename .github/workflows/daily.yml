@@ -75,6 +75,14 @@ jobs:
           mcp-watcher pipeline $PREV_ARG --out out --model models/watcher-lr-2.pkl --second-stage models/second-stage-1.json --workers 16 --budget-minutes 220 $LIMIT_ARG
           cat out/summary.json >> "$GITHUB_STEP_SUMMARY"
 
+      # Sample C is drawn by hand once its frame holds enough repositories. Only the count is
+      # printed here, so no flag in the frame is read before the draw, and a failure is ignored.
+      - name: Report the size of the sample C frame
+        continue-on-error: true
+        run: |
+          frame=$(python research/draw_sample_c.py --flagged out/flagged.jsonl.gz --out /dev/null --count-only)
+          echo "Sample C frame holds $frame" | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Save the full output for the next run
         uses: actions/cache/save@v4
         with:
