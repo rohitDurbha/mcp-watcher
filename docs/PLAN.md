@@ -165,6 +165,7 @@ The scheduled run on December 8, 2026 started about eleven hours after its cron 
 | December 16 schedule, scores kept | 51 min | 3,016 | 64,309 | 2 min 9 s | 2.64 GB |
 | December 17 schedule, second stage | 54 min | 3,333 | 67,526 | 2 min 11 s | 3.47 GB |
 | December 18 schedule, extractor version 5 | 150 min | 38,312 | 133,465 | 4 min 26 s | 4.26 GB |
+| December 19 schedule, scores kept | 62 min | 2,745 | 54,184 | 2 min 31 s | 3.60 GB |
 
 Six scheduled runs in a row have now passed, from December 3 through December 8. The reliability goal of five passing scheduled runs is therefore met. Each of these runs started hours after its cron time, up to thirteen hours late on December 7, because GitHub delays scheduled jobs when its queues are busy. A late start only shifts the published data by those hours, and every run still finished far inside the five hour job limit.
 
@@ -201,6 +202,8 @@ The extractor now follows those names, but never a name that the enclosing funct
 The new text reached 1,748 tools in 105 packages. Constants declared inside the function that registers the tools are followed too, so a description built there is no longer a placeholder. The extractor moved to version 5, so the next run extracts every repository again, as the runs of December 5 and 6 did within the job limit.
 
 The scheduled run on December 18, 2026 was the first with extractor version 5, and it passed in 150 minutes of pipeline time. That makes sixteen scheduled runs in a row since December 3. The commit checks for 43,623 repositories took 874 seconds with one timed out. All 38,312 repositories were extracted again in 130 minutes, so the run stayed well inside its time budget of 220 minutes and left no repository pending. The registry now lists 97,607 entries, and 59,099 of them point at a repository. The run kept 307,488 of the 440,953 distinct scores behind 33.9 million server tools, because a tool whose text and commit did not change keeps its score. Scoring and writing together took 4 minutes and 26 seconds. The main process peaked at 4.26 GB, up from 3.47 GB the day before, and every progress line showed at least 9.1 GB of memory available and 74 GB of free disk. Distinct high flags rose from 102 to 120 and distinct medium flags from 48 to 49, as the new parameter text reached the rules. The pages workflow deployed the site from this snapshot a minute after the publish step.
+
+The scheduled run on December 19, 2026 started at 15:55 UTC and passed in 62 minutes of pipeline time. That makes seventeen scheduled runs in a row since December 3. The commit checks for 43,991 repositories took 789 seconds with none timed out, and all 2,745 changed repositories were extracted in 46 minutes while five clones failed. The registry now lists 98,721 entries, and 59,646 of them point at a repository. The run kept 389,385 of the 442,776 distinct scores behind 33.9 million server tools and scored only the other 54,184. The second stage read 15 medium matches, and the main process peaked at 3.60 GB. Every progress line showed at least 8.5 GB of memory available and 78 GB of free disk. The snapshot reached the data branch with two new flags and none cleared, and the pages workflow deployed the site from it.
 
 ## Phase 5. Public site
 
@@ -287,6 +290,7 @@ On December 17, 2026 the frame for sample C held 2 repositories out of the 30 it
 
 On December 18, 2026 the frame held 3 repositories with 5 counted flags, so it grows by about one repository a day. At that pace the draw needs about four more weeks. Almost every new flag from extractor version 5 landed in a repository that an earlier review had already read, and 89 such repositories now hold 167 of the 172 counted rows in the published flags file. The daily run now prints the size of the frame in its summary through `draw_sample_c.py --count-only`. That option only counts, so no flag in the frame is read before the draw.
 A daily run started by the push of that change printed a frame of 4 repositories with 6 counted flags the same evening.
+The scheduled run on December 19 printed a frame of 5 repositories with 8 counted flags, so the pace of about one repository a day still holds. The published flags of that run hold 171 distinct counted tools in 94 repositories, and only those 5 repositories sit outside the earlier reviews. Any wider frame could therefore reach at most 89 more repositories, before the repositories of sample B are taken out. This figure comes from counts alone, and no flag in or near the frame was read to get it.
 
 
 The phase7 workflow gained a `frozen` stage that scores the deployed head without training a new one. Run on the version 5 extraction of the benchmark and the real attacks, it kept every number in the table below. The policy counted 12 of 16 real attacks, reached 14 with the watch tier and raised no false positive among 535 curated benign tools.
@@ -296,7 +300,7 @@ The phase7 workflow gained a `frozen` stage that scores the deployed head withou
 | At least 14 of 16 real attacks | 14 with the watch tier and 12 as counted flags |
 | No new false positives on curated benign tools | Met with 0 of 529 |
 | Sample B precision at least doubles | Met at 25 percent against 9 percent, with wide intervals |
-| Sample C precision at least doubles | Waiting for 29 more repositories with new flags |
+| Sample C precision at least doubles | Waiting for 25 more repositories with new flags, as of December 19 |
 | Daily run inside its time budget | Met at 150 minutes for a full extraction against a limit of 300 |
 
 ## Needs Rohit
