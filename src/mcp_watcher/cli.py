@@ -163,6 +163,15 @@ def cmd_pipeline(args: argparse.Namespace) -> int:
         from .second_stage import SecondStage
 
         second_stage = SecondStage.load(args.second_stage, args.encoder_cache)
+    sources = None
+    token = os.environ.get("GITHUB_TOKEN")
+    if token:
+        from functools import partial
+
+        from .fetch import github_heads
+        from .pipeline import Sources
+
+        sources = Sources(remote_heads=partial(github_heads, token=token))
     now = datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
     summary = run_pipeline(
         servers,
@@ -172,6 +181,7 @@ def cmd_pipeline(args: argparse.Namespace) -> int:
         now=now,
         model=model,
         second_stage=second_stage,
+        sources=sources,
         workers=args.workers,
         procs=args.procs,
         budget_seconds=args.budget_minutes * 60 if args.budget_minutes else None,

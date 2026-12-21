@@ -7,10 +7,15 @@ symlinks out as plain files. Nothing cloned here is ever executed.
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 import shutil
 import subprocess
+import urllib.error
+import urllib.request
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -18,6 +23,10 @@ ALLOWED_HOSTS = {"github.com", "gitlab.com", "codeberg.org", "bitbucket.org"}
 _SEGMENT = re.compile(r"^[A-Za-z0-9._-]+$")
 CLONE_TIMEOUT = 180
 LS_REMOTE_TIMEOUT = 30  # a healthy commit check takes under a second
+GITHUB_GRAPHQL = "https://api.github.com/graphql"
+HEADS_PER_QUERY = 100  # one query point covers up to a hundred repository lookups
+GRAPHQL_TIMEOUT = 60
+GRAPHQL_WORKERS = 4
 
 
 class FetchError(RuntimeError):
@@ -108,3 +117,86 @@ def remote_head(url: str) -> str:
     if not re.fullmatch(r"[0-9a-f]{40}", sha):
         raise FetchError("no HEAD on remote")
     return sha
+
+
+def _post_graphql(body: bytes, token: str) -> bytes:
+    request = urllib.request.Request(
+        GITHUB_GRAPHQL,
+        data=body,
+        headers={
+            "Authorization": f"bearer {token}",
+            "Content-Type": "application/json",
+            "User-Agent": "mcp-watcher",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=GRAPHQL_TIMEOUT) as response:
+        return response.read()
+
+
+def _heads_query(names: list[tuple[str, str]]) -> str:
+    parts = [
+        f"r{i}: repository(owner: {json.dumps(owner)}, name: {json.dumps(name)}) "
+        "{ defaultBranchRef { target { oid } } }"
+        for i, (owner, name) in enumerate(names)
+    ]
+    return "query { " + " ".join(parts) + " }"
+
+
+def github_heads(
+    urls: list[str],
+    token: str,
+    *,
+    post: Callable[[bytes, str], bytes] = _post_graphql,
+    workers: int = GRAPHQL_WORKERS,
+) -> dict[str, str]:
+    """Default-branch commits of GitHub repositories, a hundred per API request.
+
+    One request replaces a hundred ``git ls-remote`` calls. The result holds only the
+    repositories that the API answered for, so a renamed, missing or empty repository, a
+    failed request or a rate limit leaves its URLs out and the caller checks them with git.
+    """
+    names: list[tuple[str, tuple[str, str]]] = []
+    for url in urls:
+        normal = normalize_repo_url(url)
+        if normal is None or normal != (url, None) or not url.startswith("https://github.com/"):
+            continue
+        owner, name = url.removeprefix("https://github.com/").split("/")
+        names.append((url, (owner, name)))
+    chunks = [names[i : i + HEADS_PER_QUERY] for i in range(0, len(names), HEADS_PER_QUERY)]
+    limited = False
+
+    def ask(chunk: list[tuple[str, tuple[str, str]]]) -> dict[str, str]:
+        nonlocal limited
+        if limited:
+            return {}
+        body = json.dumps({"query": _heads_query([n for _, n in chunk])}).encode()
+        for _attempt in range(2):
+            try:
+                reply = json.loads(post(body, token))
+                break
+            except urllib.error.HTTPError as exc:
+                if exc.code in (401, 403, 429):
+                    limited = True
+                    return {}
+            except (OSError, ValueError):
+                pass
+        else:
+            return {}
+        errors = reply.get("errors") or []
+        if any(e.get("type") == "RATE_LIMITED" for e in errors if isinstance(e, dict)):
+            limited = True
+        data = reply.get("data") or {}
+        found: dict[str, str] = {}
+        for i, (url, _) in enumerate(chunk):
+            node = data.get(f"r{i}") or {}
+            oid = ((node.get("defaultBranchRef") or {}).get("target") or {}).get("oid")
+            if isinstance(oid, str) and re.fullmatch(r"[0-9a-f]{40}", oid):
+                found[url] = oid
+        return found
+
+    heads: dict[str, str] = {}
+    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+        for found in pool.map(ask, chunks):
+            heads.update(found)
+    return heads
