@@ -171,7 +171,11 @@ def cmd_pipeline(args: argparse.Namespace) -> int:
         from .fetch import github_heads
         from .pipeline import Sources
 
-        sources = Sources(remote_heads=partial(github_heads, token=token))
+        sources = Sources(
+            remote_heads=partial(
+                github_heads, token=token, log=lambda m: print(m, file=sys.stderr, flush=True)
+            )
+        )
     now = datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
     summary = run_pipeline(
         servers,

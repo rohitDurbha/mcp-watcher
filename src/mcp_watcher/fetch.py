@@ -12,8 +12,11 @@ import os
 import re
 import shutil
 import subprocess
+import threading
+import time
 import urllib.error
 import urllib.request
+from collections import Counter
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -26,7 +29,7 @@ LS_REMOTE_TIMEOUT = 30  # a healthy commit check takes under a second
 GITHUB_GRAPHQL = "https://api.github.com/graphql"
 HEADS_PER_QUERY = 100  # one query point covers up to a hundred repository lookups
 GRAPHQL_TIMEOUT = 60
-GRAPHQL_WORKERS = 4
+GRAPHQL_WORKERS = 2  # GitHub limits API CPU time per minute, so few requests run at once
 
 
 class FetchError(RuntimeError):
@@ -149,12 +152,16 @@ def github_heads(
     *,
     post: Callable[[bytes, str], bytes] = _post_graphql,
     workers: int = GRAPHQL_WORKERS,
+    sleep: Callable[[float], None] = time.sleep,
+    log: Callable[[str], None] | None = None,
 ) -> dict[str, str]:
     """Default-branch commits of GitHub repositories, a hundred per API request.
 
     One request replaces a hundred ``git ls-remote`` calls. The result holds only the
     repositories that the API answered for, so a renamed, missing or empty repository, a
     failed request or a rate limit leaves its URLs out and the caller checks them with git.
+    A rate limit answer waits as long as the API asks, up to two minutes, and tries once more.
+    The outcome of every request is counted and logged, so a short batch shows its cause.
     """
     names: list[tuple[str, tuple[str, str]]] = []
     for url in urls:
@@ -164,28 +171,43 @@ def github_heads(
         owner, name = url.removeprefix("https://github.com/").split("/")
         names.append((url, (owner, name)))
     chunks = [names[i : i + HEADS_PER_QUERY] for i in range(0, len(names), HEADS_PER_QUERY)]
-    limited = False
+    outcomes: Counter[str] = Counter()
+    lock = threading.Lock()
+    limited = threading.Event()
+
+    def note(outcome: str) -> None:
+        with lock:
+            outcomes[outcome] += 1
 
     def ask(chunk: list[tuple[str, tuple[str, str]]]) -> dict[str, str]:
-        nonlocal limited
-        if limited:
+        if limited.is_set():
+            note("skipped after a rate limit")
             return {}
         body = json.dumps({"query": _heads_query([n for _, n in chunk])}).encode()
-        for _attempt in range(2):
+        reply, waited = None, False
+        for _attempt in range(3):
             try:
                 reply = json.loads(post(body, token))
                 break
             except urllib.error.HTTPError as exc:
+                note(f"HTTP {exc.code}")
                 if exc.code in (401, 403, 429):
-                    limited = True
-                    return {}
-            except (OSError, ValueError):
-                pass
-        else:
+                    if waited:
+                        limited.set()
+                        return {}
+                    retry_after = (exc.headers or {}).get("Retry-After", "")
+                    sleep(min(int(retry_after) if retry_after.isdigit() else 60, 120))
+                    waited = True
+            except (OSError, ValueError) as exc:
+                note(type(exc).__name__)
+        if not isinstance(reply, dict):
+            note("chunk given up")
             return {}
-        errors = reply.get("errors") or []
-        if any(e.get("type") == "RATE_LIMITED" for e in errors if isinstance(e, dict)):
-            limited = True
+        errors = [e for e in reply.get("errors") or [] if isinstance(e, dict)]
+        for kind in sorted({str(e.get("type", "untyped")) for e in errors}):
+            note(f"error {kind}")
+        if any(e.get("type") == "RATE_LIMITED" for e in errors):
+            limited.set()
         data = reply.get("data") or {}
         found: dict[str, str] = {}
         for i, (url, _) in enumerate(chunk):
@@ -193,10 +215,18 @@ def github_heads(
             oid = ((node.get("defaultBranchRef") or {}).get("target") or {}).get("oid")
             if isinstance(oid, str) and re.fullmatch(r"[0-9a-f]{40}", oid):
                 found[url] = oid
+        note("answered")
         return found
 
+    started = time.monotonic()
     heads: dict[str, str] = {}
     with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
         for found in pool.map(ask, chunks):
             heads.update(found)
+    if log is not None:
+        counts = ", ".join(f"{k} {v}" for k, v in sorted(outcomes.items()))
+        log(
+            f"batch lookups found {len(heads)} of {len(names)} GitHub commits in "
+            f"{len(chunks)} requests and {time.monotonic() - started:.0f}s ({counts})"
+        )
     return heads

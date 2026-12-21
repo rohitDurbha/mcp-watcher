@@ -111,23 +111,48 @@ def test_github_heads_batches_and_leaves_out_what_it_cannot_answer():
     assert all("gitlab" not in q for q in api.queries)
 
 
-def test_github_heads_retries_once_then_gives_up_on_a_chunk():
+def test_github_heads_retries_twice_then_gives_up_on_a_chunk():
     from mcp_watcher import fetch
 
     urls = ["https://github.com/o/a"]
-    assert fetch.github_heads(urls, "t", post=_GraphQL({"o/a": _oid(1)}, fail=1)) == {
+    assert fetch.github_heads(urls, "t", post=_GraphQL({"o/a": _oid(1)}, fail=2)) == {
         urls[0]: _oid(1)
     }
-    assert fetch.github_heads(urls, "t", post=_GraphQL({"o/a": _oid(1)}, fail=2)) == {}
+    assert fetch.github_heads(urls, "t", post=_GraphQL({"o/a": _oid(1)}, fail=3)) == {}
 
 
-def test_github_heads_stops_asking_after_a_rate_limit():
+def test_github_heads_waits_once_on_a_rate_limit_then_stops_asking():
     from mcp_watcher import fetch
 
     api = _GraphQL({}, status=403)
+    waits, lines = [], []
     urls = [f"https://github.com/o/r{i}" for i in range(250)]
-    assert fetch.github_heads(urls, "t", post=api, workers=1) == {}
-    assert len(api.queries) == 1
+    heads = fetch.github_heads(urls, "t", post=api, workers=1, sleep=waits.append, log=lines.append)
+    assert heads == {}
+    assert len(api.queries) == 2 and waits == [60]
+    assert lines == [
+        "batch lookups found 0 of 250 GitHub commits in 3 requests and 0s "
+        "(HTTP 403 2, skipped after a rate limit 2)"
+    ]
+
+
+def test_github_heads_carries_on_after_one_rate_limit():
+    from mcp_watcher import fetch
+
+    api = _GraphQL({"o/a": _oid(1)}, status=429)
+    real = api.__call__
+
+    def once(body, token):
+        if api.status and len(api.queries) == 1:
+            api.status = None
+        return real(body, token)
+
+    lines = []
+    heads = fetch.github_heads(
+        ["https://github.com/o/a"], "t", post=once, sleep=lambda s: None, log=lines.append
+    )
+    assert heads == {"https://github.com/o/a": _oid(1)}
+    assert "answered 1" in lines[0] and "HTTP 429 1" in lines[0]
 
 
 def test_github_heads_escapes_names_in_the_query():
