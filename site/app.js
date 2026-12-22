@@ -11,7 +11,7 @@ const STATUS_WORDS = {
   clone_failed: "The repository could not be downloaded during the last run.",
   extract_failed: "The scanner hit an error on this repository and will retry tomorrow.",
   pending: "This repository is waiting for the next daily run.",
-  stale: "The repository was unreachable today, so the last good scan is shown.",
+  stale: "The repository could not be reached lately, so its last good scan is shown for up to two weeks.",
 };
 const LIST_STATUS = { no_supported_source: "No supported code", no_repo: "No repository", unreachable: "Unreachable", clone_failed: "Not scanned", extract_failed: "Not scanned", pending: "Pending" };
 const DISPUTE_WORDS = {

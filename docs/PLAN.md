@@ -166,6 +166,7 @@ The scheduled run on December 8, 2026 started about eleven hours after its cron 
 | December 17 schedule, second stage | 54 min | 3,333 | 67,526 | 2 min 11 s | 3.47 GB |
 | December 18 schedule, extractor version 5 | 150 min | 38,312 | 133,465 | 4 min 26 s | 4.26 GB |
 | December 19 schedule, scores kept | 62 min | 2,745 | 54,184 | 2 min 31 s | 3.60 GB |
+| December 22 schedule, scores kept | 82 min | 4,095 | 95,917 | 3 min 36 s | 3.70 GB |
 
 Six scheduled runs in a row have now passed, from December 3 through December 8. The reliability goal of five passing scheduled runs is therefore met. Each of these runs started hours after its cron time, up to thirteen hours late on December 7, because GitHub delays scheduled jobs when its queues are busy. A late start only shifts the published data by those hours, and every run still finished far inside the five hour job limit.
 
@@ -216,6 +217,12 @@ The commit checks are the largest fixed cost of a quiet day, so a batch lookup t
 | Batch lookups, two requests at once with a wait after a rate limit | 45,080 | 39,584 | 1,533 s |
 
 With four requests at once the batch stopped early for a reason that the first version did not log, and git checked nearly every repository as before. With two requests at once all 451 requests were answered, but GitHub refused eight of them for a short while, and each request took about five seconds. The batch alone took 1,444 seconds, which is almost twice the time of git with sixteen checks at once. The change was therefore reverted, and the daily run checks commits with git alone again. GitHub limits the server time that one token may use each minute, so a faster batch is unlikely without a different source of commits.
+
+The scheduled run on December 22, 2026 started at 17:59 UTC and passed in 82 minutes of pipeline time. The commit checks for 45,396 repositories took 980 seconds with none timed out, and all 4,095 changed repositories were extracted in 61 minutes while six clones failed. The registry now lists 102,563 entries, and 61,563 of them point at a repository. The run kept 356,238 distinct scores and scored only the other 95,917. The second stage read 14 medium matches, and the main process peaked at 3.70 GB. Every progress line showed at least 8.6 GB of memory available and 79 GB of free disk. The snapshot reached the data branch with one new flag and two cleared ones, and the pages workflow deployed the site from it.
+
+The same snapshot showed that stale entries never left the data. A registry entry turns stale when its repository cannot be reached, and it then keeps the tools of its last good scan. That protects the site from a short outage, but nothing ever ended it. Stale entries grew from 74 on November 3 to 1,567 on December 22, across 1,103 repositories. Almost every one of them failed with a git error saying that the repository was not found, which means it was deleted or made private. Together they still published 11,535 tools and eight flagged tools, and three of those flags were counted. The site also told readers that each such repository was unreachable only today.
+
+Each stale entry now records the run that first found it unreachable. After fourteen days it becomes unreachable, its old tools leave the snapshot, and any flag on them is reported as cleared. A repository that comes back is extracted again as before, and a later failure starts a new clock. Entries that were already stale have no first date, so their clock starts with the next run, and the first of them can leave the data on January 5, 2027. The site text for a stale entry now says that the last good scan is shown for up to two weeks. Scores, rules and the extractor did not change, so the next run keeps its scores as usual.
 
 ## Phase 5. Public site
 

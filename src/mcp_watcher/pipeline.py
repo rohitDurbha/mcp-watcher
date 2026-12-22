@@ -21,6 +21,7 @@ from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, replace
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -46,6 +47,9 @@ MIN_FREE_DISK = 6 * 2**30
 # Each folder is parsed in its own short-lived process, which hands its memory back on exit and
 # can be killed if it never finishes. The slowest folder on a live run took under five minutes.
 EXTRACT_TIMEOUT = 600
+# A repository that cannot be reached keeps its last good tools for this long, so a short outage
+# changes nothing. After that it counts as gone, because most such repositories were deleted.
+STALE_DAYS = 14
 
 
 @dataclass(frozen=True)
@@ -409,6 +413,23 @@ def _write_cache(
     write_gz_jsonl(out / "findings.jsonl.gz", body(1))
 
 
+def _keeps_stale_tools(prev: dict | None, now: str) -> bool:
+    """Whether an unreachable job may still show the tools of its last good scan.
+
+    A stale entry from before ``stale_since`` existed starts its clock on this run.
+    """
+    if not prev or prev.get("status") not in ("ok", "stale"):
+        return False
+    since = prev.get("stale_since") if prev["status"] == "stale" else None
+    if not since:
+        return True
+    return _when(now) - _when(since) <= timedelta(days=STALE_DAYS)
+
+
+def _when(stamp: str) -> datetime:
+    return datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+
+
 def run_pipeline(
     servers: list[Server],
     *,
@@ -613,8 +634,15 @@ def run_pipeline(
             prev = prev_jobs.get(job.key, {})
             info = {"status": "pending", "commit": prev.get("commit")}
             gid = prev_group.get(job.key)
-        elif job.key in prev_jobs and prev_jobs[job.key].get("status") in ("ok", "stale"):
-            info = {"status": "stale", "commit": prev_jobs[job.key].get("commit"), "error": err}
+        elif _keeps_stale_tools(prev_jobs.get(job.key), now):
+            prev = prev_jobs[job.key]
+            since = prev.get("stale_since") if prev["status"] == "stale" else None
+            info = {
+                "status": "stale",
+                "commit": prev.get("commit"),
+                "error": err,
+                "stale_since": since or now,
+            }
             gid = prev_group.get(job.key)
         else:
             info, gid = {"status": "unreachable", "error": err}, None

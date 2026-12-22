@@ -115,6 +115,67 @@ def test_unreachable_repo_keeps_previous_tools_marked_stale(tmp_path):
     assert any(t["repo_url"] == A for t in rows(day2 / "tools.jsonl.gz"))
 
 
+def _job(out: Path, key: str = "io.github.acme/py") -> dict:
+    return json.loads((out / "state.json").read_text())["jobs"][key]
+
+
+def test_stale_repo_remembers_when_it_was_first_unreachable(tmp_path):
+    forge = FakeForge({A: "a" * 40, B: "b" * 40})
+    day1, _ = run(forge, tmp_path, "day1", now="2026-12-01T10:00:00Z")
+    forge.down.add(A)
+    day2, _ = run(forge, tmp_path, "day2", previous=day1, now="2026-12-02T10:00:00Z")
+    day3, _ = run(forge, tmp_path, "day3", previous=day2, now="2026-12-03T10:00:00Z")
+    assert _job(day2)["stale_since"] == "2026-12-02T10:00:00Z"
+    assert _job(day3)["stale_since"] == "2026-12-02T10:00:00Z"
+    assert _job(day3)["status"] == "stale"
+
+
+def test_repo_unreachable_past_the_stale_limit_drops_its_old_tools(tmp_path):
+    # On December 22, 2026 the live state held 1,567 stale entries, most of them deleted
+    # repositories, and they kept 11,535 tools and three counted flags with no end date.
+    forge = FakeForge({A: "a" * 40, B: "b" * 40})
+    day1, _ = run(forge, tmp_path, "day1", now="2026-12-01T10:00:00Z")
+    forge.down.add(A)
+    day2, _ = run(forge, tmp_path, "day2", previous=day1, now="2026-12-02T10:00:00Z")
+    edge, s_edge = run(forge, tmp_path, "edge", previous=day2, now="2026-12-16T10:00:00Z")
+    late, s_late = run(forge, tmp_path, "late", previous=edge, now="2026-12-16T10:00:01Z")
+    assert s_edge["jobs"]["stale"] == 1
+    assert s_late["jobs"].get("stale", 0) == 0
+    assert s_late["jobs"]["unreachable"] == 1
+    assert _job(late)["status"] == "unreachable"
+    assert _job(late)["tools"] == 0
+    assert not any(t["repo_url"] == A for t in rows(late / "tools.jsonl.gz"))
+    _, s_after = run(forge, tmp_path, "after", previous=late, now="2026-12-17T10:00:00Z")
+    assert s_after["jobs"]["unreachable"] == 1
+
+
+def test_stale_entry_from_before_the_limit_starts_its_clock_now(tmp_path):
+    forge = FakeForge({A: "a" * 40, B: "b" * 40})
+    day1, _ = run(forge, tmp_path, "day1", now="2026-12-01T10:00:00Z")
+    forge.down.add(A)
+    day2, _ = run(forge, tmp_path, "day2", previous=day1, now="2026-12-02T10:00:00Z")
+    state = json.loads((day2 / "state.json").read_text())
+    del state["jobs"]["io.github.acme/py"]["stale_since"]  # the layout before the limit
+    (day2 / "state.json").write_text(json.dumps(state))
+    day3, _ = run(forge, tmp_path, "day3", previous=day2, now="2026-12-30T10:00:00Z")
+    assert _job(day3)["status"] == "stale"
+    assert _job(day3)["stale_since"] == "2026-12-30T10:00:00Z"
+
+
+def test_repo_that_returns_and_fails_again_starts_a_new_stale_clock(tmp_path):
+    forge = FakeForge({A: "a" * 40, B: "b" * 40})
+    day1, _ = run(forge, tmp_path, "day1", now="2026-12-01T10:00:00Z")
+    forge.down.add(A)
+    day2, _ = run(forge, tmp_path, "day2", previous=day1, now="2026-12-02T10:00:00Z")
+    forge.down.clear()
+    day3, _ = run(forge, tmp_path, "day3", previous=day2, now="2026-12-10T10:00:00Z")
+    assert _job(day3)["status"] == "ok"
+    assert "stale_since" not in _job(day3)
+    forge.down.add(A)
+    day4, _ = run(forge, tmp_path, "day4", previous=day3, now="2026-12-20T10:00:00Z")
+    assert _job(day4)["stale_since"] == "2026-12-20T10:00:00Z"
+
+
 def test_unreachable_on_first_sight_is_recorded_without_tools(tmp_path):
     forge = FakeForge({A: "a" * 40, B: "b" * 40})
     forge.down.add(A)
