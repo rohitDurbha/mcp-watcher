@@ -40,10 +40,6 @@ PROGRESS_EVERY = 100
 LARGEST_REPOS = 25
 SLOW_REPO_SECONDS = 60
 MAX_HEAD_FAILURES = 0.5  # a normal day sees about one repository in six unreachable
-# Batch answers are checked against git for a fixed sample of repositories. More than one
-# disagreement in twenty means the batch cannot be trusted, and every repository is checked
-# with git as before. A commit pushed between the two checks explains a rare disagreement.
-HEAD_SPOT_CHECKS = 200
 # Below this much free disk a clone waits until the others finish. A shallow clone of a large
 # monorepo takes over 2 GB, and sixteen at once could fill the runner's disk.
 MIN_FREE_DISK = 6 * 2**30
@@ -55,8 +51,6 @@ EXTRACT_TIMEOUT = 600
 @dataclass(frozen=True)
 class Sources:
     remote_head: Callable[[str], str] = fetch.remote_head
-    # Optional batch lookup of many commits at once. URLs it leaves out are checked one by one.
-    remote_heads: Callable[[list[str]], dict[str, str]] | None = None
     clone: Callable[[str, Path], tuple[Path, str]] = fetch.clone
     disk_free: Callable[[Path], int] = lambda path: shutil.disk_usage(path).free
 
@@ -466,21 +460,8 @@ def run_pipeline(
             return url, None, str(exc)
 
     started = time.monotonic()
-    batch = sources.remote_heads(urls) if sources.remote_heads and urls else {}
-    spot = sorted(batch, key=lambda u: hashlib.sha256(u.encode()).digest())[:HEAD_SPOT_CHECKS]
-    rest = [u for u in urls if u not in batch]
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        checked = {url: (sha, err) for url, sha, err in pool.map(head, rest + spot)}
-        differed = sum(1 for u in spot if checked[u][0] and checked[u][0] != batch[u])
-        if differed > len(spot) // 20:
-            _log(f"{differed} of {len(spot)} batch commits differed from git, so git checks all")
-            todo = [u for u in batch if u not in checked]
-            checked |= {url: (sha, err) for url, sha, err in pool.map(head, todo)}
-            batch = {}
-    heads = {url: (sha, None) for url, sha in batch.items()}
-    for url, (sha, err) in checked.items():
-        if sha or url not in heads:  # a failed spot check keeps the batch answer
-            heads[url] = (sha, err)
+        heads = {url: (sha, err) for url, sha, err in pool.map(head, urls)}
     failed = sum(1 for sha, _ in heads.values() if not sha)
     if urls and failed / len(urls) > MAX_HEAD_FAILURES:
         raise RuntimeError(
@@ -490,8 +471,6 @@ def run_pipeline(
     took = time.monotonic() - started
     Path(cache).mkdir(parents=True, exist_ok=True)
     room = _room(sources.disk_free(cache))
-    if batch:
-        _log(f"{len(batch)} commits came from batch lookups, {differed} of {len(spot)} differed")
     _log(f"heads checked for {len(urls)} repos in {took:.0f}s, {stuck} timed out, {room}")
 
     def reusable(job: Job) -> bool:

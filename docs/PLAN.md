@@ -205,6 +205,18 @@ The scheduled run on December 18, 2026 was the first with extractor version 5, a
 
 The scheduled run on December 19, 2026 started at 15:55 UTC and passed in 62 minutes of pipeline time. That makes seventeen scheduled runs in a row since December 3. The commit checks for 43,991 repositories took 789 seconds with none timed out, and all 2,745 changed repositories were extracted in 46 minutes while five clones failed. The registry now lists 98,721 entries, and 59,646 of them point at a repository. The run kept 389,385 of the 442,776 distinct scores behind 33.9 million server tools and scored only the other 54,184. The second stage read 15 medium matches, and the main process peaked at 3.60 GB. Every progress line showed at least 8.5 GB of memory available and 78 GB of free disk. The snapshot reached the data branch with two new flags and none cleared, and the pages workflow deployed the site from it.
 
+The scheduled run on December 21, 2026 started at 20:16 UTC and passed in 65 minutes of pipeline time. The commit checks for 45,012 repositories took 770 seconds with none timed out, and all 4,682 changed repositories were extracted in 48 minutes while five clones failed. The registry now lists 101,451 entries, and 61,058 of them point at a repository. The run kept 366,356 distinct scores and scored only the other 83,312. The second stage read 18 medium matches, and the main process peaked at 3.67 GB. Every progress line showed at least 10.0 GB of memory available and 76 GB of free disk. The snapshot reached the data branch with no new or cleared flags, and the pages workflow deployed the site from it.
+
+The commit checks are the largest fixed cost of a quiet day, so a batch lookup through the GitHub GraphQL API was tried the same evening. Each request asked for the default branch commits of a hundred repositories, and git checked only the repositories that the API left out. A sample of 200 answers was checked against git in every run, and only one of them differed each time, which fits a commit pushed between the two checks. Both test runs passed and published the same kind of snapshot as a normal day.
+
+| Commit checks on December 21, 2026 | Repositories | Answered by the API | Time |
+|---|---|---|---|
+| Scheduled run with git alone | 45,012 | none | 770 s |
+| Batch lookups, four requests at once | 45,075 | 1,794 | 601 s |
+| Batch lookups, two requests at once with a wait after a rate limit | 45,080 | 39,584 | 1,533 s |
+
+With four requests at once the batch stopped early for a reason that the first version did not log, and git checked nearly every repository as before. With two requests at once all 451 requests were answered, but GitHub refused eight of them for a short while, and each request took about five seconds. The batch alone took 1,444 seconds, which is almost twice the time of git with sixteen checks at once. The change was therefore reverted, and the daily run checks commits with git alone again. GitHub limits the server time that one token may use each minute, so a faster batch is unlikely without a different source of commits.
+
 ## Phase 5. Public site
 
 A static site on GitHub Pages offers search, a page per server with flagged evidence, trend charts and a methodology page with a dispute link.
@@ -292,6 +304,7 @@ On December 18, 2026 the frame held 3 repositories with 5 counted flags, so it g
 A daily run started by the push of that change printed a frame of 4 repositories with 6 counted flags the same evening.
 The scheduled run on December 19 printed a frame of 5 repositories with 8 counted flags, so the pace of about one repository a day still holds. The published flags of that run hold 171 distinct counted tools in 94 repositories, and only those 5 repositories sit outside the earlier reviews. Any wider frame could therefore reach at most 89 more repositories, before the repositories of sample B are taken out. This figure comes from counts alone, and no flag in or near the frame was read to get it.
 The scheduled run on December 20 passed in 49 minutes with a peak of 3.63 GB, and its frame still held 5 repositories with 8 counted flags.
+The scheduled run on December 21 and the two test runs that evening printed the same frame of 5 repositories with 8 counted flags. The frame has now stayed flat for three scheduled runs, so the estimate of about four more weeks is too hopeful.
 
 The analysis of sample C is now fixed in `research/score_sample_c.py`, written on December 20 before any tool in the frame was drawn or read. Its draft mode turns a drawn sample into `datasets/registry_review_c.json` with every label empty, in the format of the earlier samples. Its scoring mode refuses any tool without a known label and a reason, and it writes no result while the reviewer field still says the labels are pending. The baseline is sample B at draw time over all 50 tools that were counted then, of which 4 deserved a look. That gives 8 percent with an interval of 3 to 19 percent. The figure of 9 percent quoted above came from the 46 tools that the experiment could still match to their text, so the whole sample is the fairer baseline. The script reports the ratio of the two point estimates and also whether the two intervals are fully separate, so both readings of a doubling stay visible.
 
@@ -314,7 +327,7 @@ The phase7 workflow gained a `frozen` stage that scores the deployed head withou
 - The labels for the December development sample in `datasets/registry_review_dev.json` were drafted from the tool text and wait for confirmation. Only one of them is a concern, and it is a telemetry tool in the watch tier that reports on the conversation without asking.
 - The exit criterion asks that precision at least doubles on sample C, and two readings are possible. The point estimate could double against the 8 percent of sample B at draw time, or the two 95 percent intervals could stop overlapping. With 30 to 50 tools only the first reading is likely to be met, and the scoring script reports both. Choosing the reading before the draw keeps the result honest.
 - The labels for samples A and B were drafted from the tool text and evidence, and they still wait for confirmation.
-- Sample C grows by about one repository a day, so the draw is about four weeks away at the current pace. The frame could also take new flags from repositories that an earlier review read, as long as that tool itself was never read. Such a change would be decided after seeing only the frame size and never a flag, but it would still alter rules that were fixed in advance. The owner can keep the wait or approve the wider frame before any draw.
+- Sample C grew by about one repository a day until December 19, and it has not grown since then. At that pace the draw is at least four weeks away and may take much longer. The frame could also take new flags from repositories that an earlier review read, as long as that tool itself was never read. Such a change would be decided after seeing only the frame size and never a flag, but it would still alter rules that were fixed in advance. The owner can keep the wait or approve the wider frame before any draw.
 
 ## Project name
 

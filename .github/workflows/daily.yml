@@ -61,12 +61,9 @@ jobs:
           path: .cache/encoder
           key: encoder-${{ hashFiles('models/second-stage-1.json') }}
 
-      # The token only reads public commits through the API, a hundred repositories per
-      # request. Git checks still use the stored checkout credential and never see it.
       - name: Run the pipeline
         env:
           LIMIT: ${{ github.event.inputs.limit }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           LIMIT_ARG=""
           if [ -n "$LIMIT" ]; then
