@@ -29,6 +29,11 @@ MAX_FILE_BYTES = 512_000
 MAX_FILES = 5_000
 
 _LANGS = (python, typescript, golang)
+# Every file that an extractor can read matches one of these, so a clone needs nothing else.
+CHECKOUT_PATTERNS = (
+    *(f"*{suffix}" for lang in _LANGS for suffix in lang.SUFFIXES),
+    f"*{manifest.SUFFIX}",
+)
 
 
 def _language(path: Path) -> Any | None:

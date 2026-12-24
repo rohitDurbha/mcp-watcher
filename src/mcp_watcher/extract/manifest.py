@@ -17,6 +17,7 @@ from ..models import ParamText
 from .found import Found
 
 LANGUAGE = "json"
+SUFFIX = "tools.json"
 MAX_MANIFESTS = 20
 
 
@@ -26,7 +27,7 @@ SKIP_DIRS = {"mocks", "evals", "fixtures", "examples", "samples"}
 
 def is_manifest(name: str) -> bool:
     """``tools.json`` and names such as ``mcp-tools.json``, but not a bare ``_tools.json``."""
-    stem = name.removesuffix("tools.json")
+    stem = name.removesuffix(SUFFIX)
     if stem == name:
         return False
     return stem == "" or (len(stem) > 1 and stem[-1] in "-_" and stem[0].isalnum())

@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import registry
-from .extract import extract_repo
+from .extract import CHECKOUT_PATTERNS, extract_repo
 from .fetch import FetchError, clone, normalize_repo_url
 from .scoring import score_tools, tool_from_row
 from .store import read_jsonl, write_jsonl
@@ -56,7 +56,7 @@ def cmd_extract(args: argparse.Namespace) -> int:
 
     def fetch(url: str) -> tuple[str, tuple[Path, str] | str]:
         try:
-            return url, clone(url, args.cache)
+            return url, clone(url, args.cache, patterns=CHECKOUT_PATTERNS)
         except FetchError as exc:
             return url, str(exc)
 

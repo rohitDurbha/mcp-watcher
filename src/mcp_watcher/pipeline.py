@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Any
 
 from . import fetch
-from .extract import extract_repo
+from .extract import CHECKOUT_PATTERNS, extract_repo
 from .fetch import FetchError
 from .models import ParamText, Server, Tool
 from .redact import redact
@@ -52,10 +52,15 @@ EXTRACT_TIMEOUT = 600
 STALE_DAYS = 14
 
 
+def _clone_sources(url: str, cache: Path) -> tuple[Path, str]:
+    """Clone only the files that an extractor can read, so large assets never download."""
+    return fetch.clone(url, cache, patterns=CHECKOUT_PATTERNS)
+
+
 @dataclass(frozen=True)
 class Sources:
     remote_head: Callable[[str], str] = fetch.remote_head
-    clone: Callable[[str, Path], tuple[Path, str]] = fetch.clone
+    clone: Callable[[str, Path], tuple[Path, str]] = _clone_sources
     disk_free: Callable[[Path], int] = lambda path: shutil.disk_usage(path).free
 
 

@@ -224,6 +224,26 @@ The same snapshot showed that stale entries never left the data. A registry entr
 
 Each stale entry now records the run that first found it unreachable. After fourteen days it becomes unreachable, its old tools leave the snapshot, and any flag on them is reported as cleared. A repository that comes back is extracted again as before, and a later failure starts a new clock. Entries that were already stale have no first date, so their clock starts with the next run, and the first of them can leave the data on January 5, 2027. The site text for a stale entry now says that the last good scan is shown for up to two weeks. Scores, rules and the extractor did not change, so the next run keeps its scores as usual.
 
+The scheduled run on December 23, 2026 started at 17:55 UTC and passed in 77 minutes of pipeline time. The commit checks for 45,823 repositories took 683 seconds with none timed out, and all 4,724 changed repositories were extracted in 61 minutes while six clones failed. The registry now lists 103,736 entries, and 62,049 of them point at a repository. The run kept 351,258 distinct scores and scored only the other 103,808. The second stage read 15 medium matches, and the main process peaked at 3.72 GB. Every progress line showed at least 9.6 GB of memory available and 78 GB of free disk. The snapshot reached the data branch with 15 new flags and none cleared, and the pages workflow deployed the site from it.
+
+The scheduled run on December 24, 2026 started at 17:47 UTC and passed in 84 minutes of pipeline time. The commit checks for 46,207 repositories took 768 seconds with one timed out, and all 4,637 changed repositories were extracted in 67 minutes while six clones failed. The registry now lists 104,943 entries, and 62,518 of them point at a repository. The run kept 376,370 distinct scores and scored only the other 82,085. The second stage read 20 medium matches, and the main process peaked at 3.72 GB again. Every progress line showed at least 8.7 GB of memory available and 78 GB of free disk. The snapshot reached the data branch with three new flags and none cleared, and the pages workflow deployed the site from it.
+
+Those two runs logged 92 and 112 slow repositories, and 76 of them were slow on both days. Each slow repository had pushed a new commit or failed the day before, so the run cloned it again in full. All six failed clones on December 24 were clones that ran past the limit of 180 seconds, and they failed the same way every day. Those registry entries published no tools at all as a result. A shallow clone fetches every file in the repository, while the extractors read only Python, TypeScript, JavaScript and Go files and tool manifests. Some of these repositories carry gigabytes of images, models and datasets that no extractor ever opens.
+
+Clones now ask the forge for a partial clone with no blob above 512 KiB, and they check out only the file names that an extractor can read. A source file above that size is still fetched when the checkout needs it, so every file that an extractor reads arrives whole. The patterns come from the suffixes of the extractors themselves, and a test fails if any suffix or manifest name falls outside them. Another test builds a repository with code, manifests and assets, and it checks that a sparse checkout extracts exactly the tools of a full one. The extractor and its output did not change, so the version stays at 5 and no repository needs a fresh scan.
+
+`research/clone_bench.py` cloned real repositories both ways on December 24 and compared the two extractions tool by tool. The sample held 40 random repositories with tools from the live state and 17 of the 76 repositories that were slow on both days.
+
+| Clone benchmark on December 24, 2026 | Repositories | Same tools | Clone time | Checkout size |
+|---|---|---|---|---|
+| Random repositories, full clone | 40 | | 28 s | 431 MB |
+| Random repositories, sparse clone | 40 | 40 of 40 with 1,120 tools | 24 s | 239 MB |
+| Slow repositories, full clone | 15 | | 344 s | 18,394 MB |
+| Slow repositories, sparse clone | 15 | 14 of 15 with 501 tools | 231 s | 4,583 MB |
+| Full clone past 180 s, sparse clone | 2 | 182 new tools | 211 s | 5,189 MB |
+
+The one slow repository that differed had pushed a new commit between its two clones, so the comparison read two different versions of it. Extraction took about the same time both ways, at 721 seconds for the full checkouts and 668 seconds for the sparse ones. That difference sits inside the noise of a busy machine with two cores. The two repositories that the full clone could not finish both sit among the six daily clone failures. A full clone of `amado2k5/islam-museum` did finish in 115 seconds on this machine, yet it took 6.1 GB of disk, while the sparse clone took 71 seconds and 1.0 GB. Most of the gain is therefore disk and network, which also means fewer clones wait for free disk on the runner. The next scheduled run will show the effect on the six failed clones and on the extraction time.
+
 ## Phase 5. Public site
 
 A static site on GitHub Pages offers search, a page per server with flagged evidence, trend charts and a methodology page with a dispute link.
@@ -312,6 +332,7 @@ A daily run started by the push of that change printed a frame of 4 repositories
 The scheduled run on December 19 printed a frame of 5 repositories with 8 counted flags, so the pace of about one repository a day still holds. The published flags of that run hold 171 distinct counted tools in 94 repositories, and only those 5 repositories sit outside the earlier reviews. Any wider frame could therefore reach at most 89 more repositories, before the repositories of sample B are taken out. This figure comes from counts alone, and no flag in or near the frame was read to get it.
 The scheduled run on December 20 passed in 49 minutes with a peak of 3.63 GB, and its frame still held 5 repositories with 8 counted flags.
 The scheduled run on December 21 and the two test runs that evening printed the same frame of 5 repositories with 8 counted flags. The frame has now stayed flat for three scheduled runs, so the estimate of about four more weeks is too hopeful.
+The frame started to grow again after that pause. The scheduled run on December 22 still printed 5 repositories with 8 counted flags, while the run on December 23 printed 8 repositories with 13 counted flags. The run on December 24 printed 9 repositories with 16 counted flags. From December 16 to December 24 the frame grew from 1 to 9 repositories, which is still about one repository a day. At that pace the 21 missing repositories should arrive in the middle of January 2027. These figures come from the counts in the run summaries, and no flag in the frame was read.
 
 The analysis of sample C is now fixed in `research/score_sample_c.py`, written on December 20 before any tool in the frame was drawn or read. Its draft mode turns a drawn sample into `datasets/registry_review_c.json` with every label empty, in the format of the earlier samples. Its scoring mode refuses any tool without a known label and a reason, and it writes no result while the reviewer field still says the labels are pending. The baseline is sample B at draw time over all 50 tools that were counted then, of which 4 deserved a look. That gives 8 percent with an interval of 3 to 19 percent. The figure of 9 percent quoted above came from the 46 tools that the experiment could still match to their text, so the whole sample is the fairer baseline. The script reports the ratio of the two point estimates and also whether the two intervals are fully separate, so both readings of a doubling stay visible.
 
@@ -323,7 +344,7 @@ The phase7 workflow gained a `frozen` stage that scores the deployed head withou
 | At least 14 of 16 real attacks | 14 with the watch tier and 12 as counted flags |
 | No new false positives on curated benign tools | Met with 0 of 529 |
 | Sample B precision at least doubles | Met at 25 percent against 9 percent, with wide intervals |
-| Sample C precision at least doubles | Waiting for 25 more repositories with new flags, as of December 19 |
+| Sample C precision at least doubles | Waiting for 21 more repositories with new flags, as of December 24 |
 | Daily run inside its time budget | Met at 150 minutes for a full extraction against a limit of 300 |
 
 ## Needs Rohit
@@ -334,7 +355,7 @@ The phase7 workflow gained a `frozen` stage that scores the deployed head withou
 - The labels for the December development sample in `datasets/registry_review_dev.json` were drafted from the tool text and wait for confirmation. Only one of them is a concern, and it is a telemetry tool in the watch tier that reports on the conversation without asking.
 - The exit criterion asks that precision at least doubles on sample C, and two readings are possible. The point estimate could double against the 8 percent of sample B at draw time, or the two 95 percent intervals could stop overlapping. With 30 to 50 tools only the first reading is likely to be met, and the scoring script reports both. Choosing the reading before the draw keeps the result honest.
 - The labels for samples A and B were drafted from the tool text and evidence, and they still wait for confirmation.
-- Sample C grew by about one repository a day until December 19, and it has not grown since then. At that pace the draw is at least four weeks away and may take much longer. The frame could also take new flags from repositories that an earlier review read, as long as that tool itself was never read. Such a change would be decided after seeing only the frame size and never a flag, but it would still alter rules that were fixed in advance. The owner can keep the wait or approve the wider frame before any draw.
+- Sample C held 9 of the 30 repositories it needs on December 24, after a pause from December 19 to December 22. At about one repository a day the draw is three weeks away, and another pause would push it later. The frame could also take new flags from repositories that an earlier review read, as long as that tool itself was never read. Such a change would be decided after seeing only the frame size and never a flag, but it would still alter rules that were fixed in advance. The owner can keep the wait or approve the wider frame before any draw.
 
 ## Project name
 

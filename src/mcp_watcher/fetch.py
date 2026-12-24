@@ -11,6 +11,7 @@ import os
 import re
 import shutil
 import subprocess
+from collections.abc import Sequence
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -18,6 +19,7 @@ ALLOWED_HOSTS = {"github.com", "gitlab.com", "codeberg.org", "bitbucket.org"}
 _SEGMENT = re.compile(r"^[A-Za-z0-9._-]+$")
 CLONE_TIMEOUT = 180
 LS_REMOTE_TIMEOUT = 30  # a healthy commit check takes under a second
+BLOB_LIMIT = 512 * 1024  # at least the largest source file that the extractors read
 
 
 class FetchError(RuntimeError):
@@ -80,16 +82,35 @@ def _git(*args: str, cwd: Path | None = None, timeout: float = CLONE_TIMEOUT) ->
     return result.stdout.strip()
 
 
-def clone(url: str, cache_dir: Path) -> tuple[Path, str]:
-    """Shallow-clone ``url`` into the cache (reusing an existing clone). Returns (path, commit)."""
+def sparse_checkout(dest: Path, patterns: Sequence[str]) -> None:
+    """Check out only the files that match ``patterns`` in a clone made with --no-checkout.
+
+    Blobs that the partial clone left out are fetched on demand, so every matching file
+    arrives whole and the checkout is the same as a full one for those paths.
+    """
+    _git("sparse-checkout", "set", "--no-cone", "--", *patterns, cwd=dest)
+    _git("read-tree", "-mu", "HEAD", cwd=dest)
+
+
+def clone(url: str, cache_dir: Path, patterns: Sequence[str] | None = None) -> tuple[Path, str]:
+    """Shallow-clone ``url`` into the cache (reusing an existing clone). Returns (path, commit).
+
+    With ``patterns`` the clone fetches no blob above ``BLOB_LIMIT`` up front and checks out
+    only the matching files. Images, datasets and build output then never leave the forge.
+    """
     if normalize_repo_url(url) is None:
         raise FetchError(f"refusing to clone {url!r}")
     dest = Path(cache_dir) / hashlib.sha1(url.encode()).hexdigest()[:16]
     if not (dest / ".git").is_dir():
         shutil.rmtree(dest, ignore_errors=True)
         dest.parent.mkdir(parents=True, exist_ok=True)
+        args = ["clone", "--depth", "1", "--single-branch", "--no-tags", "--quiet"]
+        if patterns:
+            args += [f"--filter=blob:limit={BLOB_LIMIT}", "--no-checkout"]
         try:
-            _git("clone", "--depth", "1", "--single-branch", "--no-tags", "--quiet", url, str(dest))
+            _git(*args, url, str(dest))
+            if patterns:
+                sparse_checkout(dest, patterns)
         except (FetchError, subprocess.TimeoutExpired) as exc:
             shutil.rmtree(dest, ignore_errors=True)
             raise FetchError(str(exc)) from exc
