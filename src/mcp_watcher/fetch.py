@@ -12,6 +12,7 @@ import re
 import shutil
 import subprocess
 from collections.abc import Sequence
+from fnmatch import fnmatchcase
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -56,7 +57,9 @@ def normalize_repo_url(raw: str) -> tuple[str, str | None] | None:
     return url, ("/".join(sub) or None)
 
 
-def _git(*args: str, cwd: Path | None = None, timeout: float = CLONE_TIMEOUT) -> str:
+def _git(
+    *args: str, cwd: Path | None = None, timeout: float = CLONE_TIMEOUT, stdin: str | None = None
+) -> str:
     env = {
         **os.environ,
         "GIT_TERMINAL_PROMPT": "0",
@@ -70,6 +73,7 @@ def _git(*args: str, cwd: Path | None = None, timeout: float = CLONE_TIMEOUT) ->
         ["git", *safe, *args],
         cwd=cwd,
         env=env,
+        input=stdin,
         capture_output=True,
         text=True,
         timeout=timeout,
@@ -82,21 +86,59 @@ def _git(*args: str, cwd: Path | None = None, timeout: float = CLONE_TIMEOUT) ->
     return result.stdout.strip()
 
 
+def _left_out(dest: Path, patterns: Sequence[str]) -> list[str]:
+    """Paths matching ``patterns`` whose blob the partial clone did not fetch.
+
+    Such a blob is larger than ``BLOB_LIMIT``, so the extractors would skip the file anyway.
+    Listing them reads only local objects. Any surprise returns an empty list, and the
+    checkout then fetches those files as before.
+    """
+    try:
+        objects = _git("rev-list", "--objects", "--missing=print", "HEAD", cwd=dest)
+        missing = {line[1:] for line in objects.splitlines() if line.startswith("?")}
+        if not missing:
+            return []
+        tree = _git("ls-tree", "-r", "-z", "HEAD", cwd=dest)
+    except (FetchError, subprocess.TimeoutExpired, UnicodeDecodeError):
+        return []
+    paths = []
+    for entry in tree.split("\0"):
+        meta, _, path = entry.partition("\t")
+        if not path or "\n" in path or meta.rsplit(" ", 1)[-1] not in missing:
+            continue
+        name = path.rsplit("/", 1)[-1]
+        if any(fnmatchcase(name, p) for p in patterns):
+            paths.append(path)
+    return sorted(paths)
+
+
+def _exclude(path: str) -> str:
+    """A sparse checkout pattern that removes exactly this one path."""
+    escaped = re.sub(r"([\\*?\[])", r"\\\1", path)
+    if escaped.endswith(" "):
+        escaped = escaped[:-1] + "\\ "
+    return "!/" + escaped
+
+
 def sparse_checkout(dest: Path, patterns: Sequence[str]) -> None:
     """Check out only the files that match ``patterns`` in a clone made with --no-checkout.
 
-    Blobs that the partial clone left out are fetched on demand, so every matching file
-    arrives whole and the checkout is the same as a full one for those paths.
+    Files whose blob the partial clone left out are removed from the checkout, because
+    every such file is larger than the extractors read. Fetching them on demand once took
+    longer than the clone timeout for a repository full of large bundles. Every file
+    that an extractor can read is still checked out whole.
     """
-    _git("sparse-checkout", "set", "--no-cone", "--", *patterns, cwd=dest)
+    lines = [*patterns, *(_exclude(p) for p in _left_out(dest, patterns))]
+    _git("sparse-checkout", "set", "--no-cone", "--stdin", cwd=dest, stdin="\n".join(lines) + "\n")
     _git("read-tree", "-mu", "HEAD", cwd=dest)
 
 
 def clone(url: str, cache_dir: Path, patterns: Sequence[str] | None = None) -> tuple[Path, str]:
     """Shallow-clone ``url`` into the cache (reusing an existing clone). Returns (path, commit).
 
-    With ``patterns`` the clone fetches no blob above ``BLOB_LIMIT`` up front and checks out
-    only the matching files. Images, datasets and build output then never leave the forge.
+    With ``patterns`` the clone fetches no blob above ``BLOB_LIMIT`` and checks out only
+    the matching files that fit under it. Images, datasets and build output then never
+    leave the forge.
     """
     if normalize_repo_url(url) is None:
         raise FetchError(f"refusing to clone {url!r}")

@@ -141,6 +141,62 @@ def test_sparse_checkout_extracts_exactly_what_a_full_checkout_does(tmp_path):
         assert a.tools == b.tools
 
 
+def test_sparse_checkout_never_fetches_a_blob_the_extractors_would_skip(tmp_path):
+    """Seen on apomera/alloflow, where the checkout fetched 1,966 large bundles on demand.
+
+    The promisor remote is a file URL here, which the safe git settings refuse. A checkout
+    that tried to fetch a left out blob would therefore fail instead of finishing.
+    """
+    import subprocess
+
+    from mcp_watcher.extract import CHECKOUT_PATTERNS, MAX_FILE_BYTES, extract_repo
+    from mcp_watcher.fetch import BLOB_LIMIT, sparse_checkout
+
+    src = _repo_with_assets(tmp_path)
+    big = "// " + "x" * 80 + "\n"
+    bundle = 'server.tool("bundled", "Never read because the file is too large.");\n'
+    (src / "web" / "bundle.js").write_text(bundle + big * (BLOB_LIMIT // len(big) + 10))
+    (src / "web" / "odd [name] *.js").write_text(big * (BLOB_LIMIT // len(big) + 10))
+    (src / "web" / "small.js").write_text("// fits under the blob limit\n")
+    assert (src / "web" / "bundle.js").stat().st_size > BLOB_LIMIT >= MAX_FILE_BYTES
+    _git_plain("config", "uploadpack.allowFilter", "true", cwd=src)
+    _git_plain("add", "-A", cwd=src)
+    _git_plain("commit", "-q", "-m", "bundles", cwd=src)
+
+    dest = tmp_path / "partial"
+    _git_plain(
+        "-c",
+        "protocol.file.allow=always",
+        "clone",
+        "-q",
+        "--no-checkout",
+        f"--filter=blob:limit={BLOB_LIMIT}",
+        f"file://{src}",
+        str(dest),
+    )
+    sparse_checkout(dest, CHECKOUT_PATTERNS)
+
+    assert (dest / "web" / "small.js").is_file()
+    assert not (dest / "web" / "bundle.js").exists()
+    assert not (dest / "web" / "odd [name] *.js").exists()
+    missing = subprocess.run(
+        ["git", "rev-list", "--objects", "--missing=print", "HEAD"],
+        cwd=dest,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    assert sum(line.startswith("?") for line in missing.splitlines()) == 2
+
+    commit = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=src, capture_output=True, text=True, check=True
+    ).stdout.strip()
+    full = extract_repo(src, repo_url="https://github.com/acme/demo", commit=commit)
+    sparse = extract_repo(dest, repo_url="https://github.com/acme/demo", commit=commit)
+    assert full.tools and sparse.tools == full.tools
+    assert sparse.files_scanned == full.files_scanned
+
+
 def test_clone_with_patterns_asks_for_a_partial_sparse_clone(monkeypatch, tmp_path):
     from mcp_watcher import fetch
 
@@ -150,8 +206,10 @@ def test_clone_with_patterns_asks_for_a_partial_sparse_clone(monkeypatch, tmp_pa
     argv = [call[0] for call in ran.calls]
     assert f"--filter=blob:limit={fetch.BLOB_LIMIT}" in argv[0]
     assert "--no-checkout" in argv[0]
-    assert argv[1][-4:] == ["set", "--no-cone", "--", "*.py"]
-    assert argv[2][-3:] == ["read-tree", "-mu", "HEAD"]
+    assert argv[1][-4:] == ["rev-list", "--objects", "--missing=print", "HEAD"]
+    assert argv[2][-3:] == ["set", "--no-cone", "--stdin"]
+    assert ran.calls[2][1]["input"] == "*.py\n"
+    assert argv[3][-3:] == ["read-tree", "-mu", "HEAD"]
 
     ran.calls.clear()
     fetch.clone("https://github.com/acme/other", tmp_path)

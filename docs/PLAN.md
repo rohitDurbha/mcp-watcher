@@ -244,6 +244,22 @@ Clones now ask the forge for a partial clone with no blob above 512 KiB, and the
 
 The one slow repository that differed had pushed a new commit between its two clones, so the comparison read two different versions of it. Extraction took about the same time both ways, at 721 seconds for the full checkouts and 668 seconds for the sparse ones. That difference sits inside the noise of a busy machine with two cores. The two repositories that the full clone could not finish both sit among the six daily clone failures. A full clone of `amado2k5/islam-museum` did finish in 115 seconds on this machine, yet it took 6.1 GB of disk, while the sparse clone took 71 seconds and 1.0 GB. Most of the gain is therefore disk and network, which also means fewer clones wait for free disk on the runner. A run started by hand on the evening of December 24 put the change on the live registry and passed in 36 minutes of pipeline time. All six repositories that had failed to clone every day were extracted, and they now publish 215 tools across their registry entries. The run had no failed clone at all, against six in each of the two scheduled runs before it. It extracted 1,559 changed repositories in 20 minutes, and `apomera/alloflow` was the slowest at 425 seconds. The main process peaked at 3.70 GB, and every progress line showed at least 9.6 GB of memory available and 78 GB of free disk. The snapshot reached the data branch with no new or cleared flags. The effect on the extraction time of a normal day will show in the next scheduled runs.
 
+The scheduled run on December 25, 2026 was the first scheduled run with sparse clones, and it passed in 47 minutes of pipeline time. The commit checks for 46,403 repositories took 823 seconds with none timed out. All 3,559 changed repositories were extracted in 30 minutes, which is about half a second for each one against almost nine tenths of a second on December 24. The run logged 17 slow repositories, down from 112 the day before, and only two clones failed. The registry now lists 105,883 entries, and 62,778 of them point at a repository. The run kept 380,938 distinct scores and scored only the other 80,331. The second stage read 12 medium matches, and the main process peaked at 3.77 GB. The snapshot reached the data branch with no new or cleared flags, and the pages workflow deployed the site from it. The frame for sample C still held 9 repositories with 16 counted flags.
+
+One of the two failed clones was `gitlab-org/gitlab`, where GitLab answered that it was too busy to serve the request. The other was `apomera/alloflow`, which the hand run on December 24 had only just finished in 425 seconds. Its clone completed, but the sparse checkout after it ran past the limit of 180 seconds. That checkout was fetching 1,966 source files that the partial clone had left out, and every one of them was a bundle above 512 KiB. The extractors skip any file above 512,000 bytes, so each of those downloads was thrown away unread.
+
+The checkout now lists the blobs that the partial clone left out, which reads only local objects and takes a fraction of a second. It then removes those exact paths from the sparse checkout, so no blob is ever fetched on demand. Any error in that listing falls back to the old checkout, which fetches the files as before. A new test makes a real partial clone whose promisor remote the safe git settings refuse, so it fails whenever the checkout tries to fetch anything. Every file left out is larger than anything an extractor reads, so the extractor output cannot change and the version stays at 5.
+
+The benchmark on December 25 cloned each repository three ways on a machine with two cores and 7 GB of memory. It used the old sparse clone, the new sparse clone and a full clone, and it compared the extracted tools.
+
+| Clone benchmark on December 25, 2026 | Repositories | Old sparse clone | New sparse clone | Full clone | Same tools as the full clone |
+|---|---|---|---|---|---|
+| Random repositories with tools | 20 | 12.7 s | 11.3 s | 11.5 s | 20 of 20 |
+| Slow repositories of December 25 | 15 | 310 s, 5,606 MB | 299 s, 5,400 MB | 415 s, 20,768 MB | 15 of 15 |
+| `apomera/alloflow` | 1 | timed out at 238 s | 62 s, 1,336 MB | timed out at 180 s | 173 of 173 tools |
+
+The old sparse checkout of `apomera/alloflow` finished in 363 seconds once its time limit was lifted, and it extracted the same 173 tools as the new one. In `clickhouse/loom` a new commit landed between the old clone and the other two, which were identical. The seventeenth slow repository, `cotal-ai/cotal`, was left out because the benchmark process ran out of memory on this small machine. For most repositories the change saves little, because they hold no large source files at all. Its value lies in the few repositories that held a clone slot for minutes and then failed every day.
+
 ## Phase 5. Public site
 
 A static site on GitHub Pages offers search, a page per server with flagged evidence, trend charts and a methodology page with a dispute link.
@@ -344,7 +360,7 @@ The phase7 workflow gained a `frozen` stage that scores the deployed head withou
 | At least 14 of 16 real attacks | 14 with the watch tier and 12 as counted flags |
 | No new false positives on curated benign tools | Met with 0 of 529 |
 | Sample B precision at least doubles | Met at 25 percent against 9 percent, with wide intervals |
-| Sample C precision at least doubles | Waiting for 21 more repositories with new flags, as of December 24 |
+| Sample C precision at least doubles | Waiting for 21 more repositories with new flags, as of December 25 |
 | Daily run inside its time budget | Met at 150 minutes for a full extraction against a limit of 300 |
 
 ## Needs Rohit
