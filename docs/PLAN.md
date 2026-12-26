@@ -25,6 +25,7 @@ Patterns covered at launch
 | JSON | `tools.json` manifests listing `name`, `description` and `inputSchema`, read only when the source declares no tools |
 | Python | FastMCP `@mcp.tool` with docstrings, `mcp.tool()(fn)`, `mcp.tool(fn, ...)`, `mcp.add_tool(fn, ...)`, `Tool(name=..., description=...)` |
 | Python | annotation aliases such as `RepoPath = Annotated[str, Field(description=...)]`, `Annotated[str, "text"]`, schema constants, and pydantic models used as a parameter type or through `Model.model_json_schema()` |
+| Python | `for fn, hints in TABLE: mcp.add_tool(fn, ...)` over a literal table or a constant, and a project decorator that registers its function or a `functools.wraps` wrapper |
 | Go | `mcp.NewTool(...)` with `mcp.WithDescription(...)`, `&mcp.Tool{Name: ..., Description: ...}` with schema parameter descriptions |
 | Go | `MustTool(name, description, ...)` helpers and `t("KEY", "default")` translation helpers |
 
@@ -275,6 +276,20 @@ Both versions read the same clones of real repositories on December 26. One samp
 | Benchmark and attack repositories | 44 | 2,865 | 6 | 3 | 0 |
 
 Every tool was found again with the same name, file and line, and no description that version 5 had fully resolved changed at all. The first two samples took 76 seconds to extract against 73 seconds before, which sits inside the noise of the test machine. Scored with the rules and the classifier, the 92 changed tools held no counted flag before or after the change. The six changed benchmark tools come from the firecrawl server and the reference filesystem server, and all six stay at level none. No tool text in the five attack repositories changed, so the recall and false positive figures of the frozen policy stay as they are. The policy itself did not change, and new text that raises a flag joins the frame for sample C as the text of version 5 did. The extractor moved to version 6, so the next scheduled run extracts every repository again. The last full extraction took 150 minutes inside a budget of 220, and any repository left over waits as pending for the following run.
+
+The same count showed a second gap in the Python extractor, which recorded 1,174 tools with no text at all. Most of those entries were not real tools in any sense. They were the loop name or the decorator argument of a project that registers its functions indirectly, such as `fn`, `tool` or `wrapper`. The real tools behind them, with their docstrings and parameter text, never reached the rules. One kind registers each function of a literal table in a loop, as `acedatacloud/grokmcp` does. The other kind defines its own decorator that hands the function or a `functools.wraps` wrapper to the server, as `0xmortuex/acpi-mcp` and `afsarctg/linux-health-mcp` do.
+
+The extractor now follows both kinds of indirect registration. A loop over a table that is known statically yields one tool for each function in it, and a name or description taken from the same row is used too. A name that a loop binds is never matched with an unrelated function elsewhere in the repository, which the old lookup sometimes did. A function under a decorator of this kind becomes a tool with its own docstring. The placeholder inside that decorator is left out when the decorator lives at module level or is used in the same file. A loop over a table that cannot be read, or a decorator returned by a factory, still keeps its placeholder, so the gap stays visible.
+
+Both versions read the same clones on December 26, with the chain fix above in both. One sample held 60 repositories drawn with a fixed seed from the 629 with such placeholders, and another held 40 random repositories with Python tools.
+
+| Same clones on December 26, 2026 | Repositories | Tools | Tools with resolved text | Empty placeholders | Parameter descriptions |
+|---|---|---|---|---|---|
+| Repositories with placeholders, before | 60 | 890 | 695 | 132 | 722 |
+| Repositories with placeholders, after | 60 | 1,165 | 973 | 122 | 811 |
+| Random repositories with Python tools, before and after | 40 | 668 | 648 | 0 | 1,041 |
+
+Every tool that version 6 found with any text was found again unchanged, except three placeholders that now split into one tool for each row of their table. In the benchmark and attack repositories the only change is one loop name in the fastmcp library itself. It no longer borrows the empty text of an unrelated function, so the tool count stays at 2,865 and no text changed. Scored with the rules and the classifier, the 60 sample repositories held no counted flag before or after, and one more tool joined the watch tier. Extraction of all 100 repositories took 322 seconds against 327 seconds before, measured side by side on the same machine. The extractor moved to version 7, so the following run extracts every repository again.
 
 ## Phase 5. Public site
 

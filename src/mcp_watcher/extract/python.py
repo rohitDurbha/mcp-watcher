@@ -266,8 +266,8 @@ def _from_function(
     return Found(line, pattern, name, *desc, params)
 
 
-def _registered_function(node: ast.Call, scope: Scope) -> Found | None:
-    """``mcp.tool()(fn)``, ``mcp.tool(fn, name=...)`` and ``mcp.add_tool(fn, ...)``."""
+def _registration(node: ast.Call) -> tuple[ast.Call, ast.expr] | None:
+    """The config call and the function argument of a call that registers a function."""
     func = node.func
     if isinstance(func, ast.Call) and _is_tool_decorator(func.func) and not func.args:
         config = func  # mcp.tool(...)(fn): overrides live on the inner call
@@ -275,19 +275,198 @@ def _registered_function(node: ast.Call, scope: Scope) -> Found | None:
         config = node
     else:
         return None
-    if not node.args or not isinstance(node.args[0], ast.Name):
+    if not node.args:
         return None
-    fn_name = node.args[0].id
-    hit = scope.lookup(fn_name)
-    fn = hit[0] if hit and isinstance(hit[0], ast.FunctionDef | ast.AsyncFunctionDef) else None
-    fn_scope = hit[1] if fn is not None else scope
-    return _from_function(fn, fn_name, config, node.lineno, "fastmcp.call", scope, fn_scope)
+    return config, node.args[0]
+
+
+def _function(
+    node: ast.expr, scope: Scope
+) -> tuple[ast.FunctionDef | ast.AsyncFunctionDef, Scope] | None:
+    """A function named directly or as ``module.function``."""
+    if isinstance(node, ast.Name):
+        hit = scope.lookup(node.id)
+    elif isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
+        hit = scope.lookup(node.attr)
+    else:
+        return None
+    if hit and isinstance(hit[0], ast.FunctionDef | ast.AsyncFunctionDef):
+        return hit[0], hit[1]
+    return None
+
+
+def _table(node: ast.AST, scope: Scope, depth: int = 0) -> list[tuple[ast.expr, Scope]] | None:
+    """Items of a literal list or tuple, also behind constants and ``*`` unpacking."""
+    if depth > MAX_DEPTH:
+        return None
+    if isinstance(node, ast.List | ast.Tuple | ast.Set):
+        out: list[tuple[ast.expr, Scope]] = []
+        for item in node.elts:
+            if isinstance(item, ast.Starred):
+                inner = _table(item.value, scope, depth + 1)
+                if inner is None:
+                    return None
+                out.extend(inner)
+            else:
+                out.append((item, scope))
+        return out
+    hit = None
+    if isinstance(node, ast.Name):
+        hit = scope.lookup(node.id)
+    elif isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
+        hit = scope.lookup(node.attr)
+    if hit is None or isinstance(hit[0], _DEFINITIONS):
+        return None
+    return _table(hit[0], hit[1], depth + 1)
+
+
+def _loop(
+    node: ast.AST, name: str, parents: dict[int, ast.AST]
+) -> tuple[ast.For, dict[str, int | None]] | None:
+    """The innermost ``for`` loop in the same function whose target binds ``name``."""
+    child, current = node, parents.get(id(node))
+    while current is not None and not isinstance(current, _DEFINITIONS | ast.Lambda):
+        if isinstance(current, ast.For | ast.AsyncFor) and child is not current.iter:
+            target = current.target
+            if isinstance(target, ast.Name):
+                names: dict[str, int | None] = {target.id: None}
+            elif isinstance(target, ast.Tuple | ast.List):
+                names = {e.id: i for i, e in enumerate(target.elts) if isinstance(e, ast.Name)}
+            else:
+                names = {}
+            if name in names:
+                return current, names
+        child, current = current, parents.get(id(current))
+    return None
+
+
+def _overrides(config: ast.Call, bound: dict[str, ast.expr | None]) -> ast.Call:
+    """Name and description overrides, with loop names replaced by their item."""
+    keywords = []
+    for kw in config.keywords:
+        if kw.arg not in ("name", "description"):
+            continue
+        value: ast.expr | None = kw.value
+        if isinstance(value, ast.Name) and value.id in bound:
+            value = bound[value.id]
+        elif any(isinstance(n, ast.Name) and n.id in bound for n in ast.walk(kw.value)):
+            value = None  # computed from the loop item, so the function's own text is used
+        if value is not None:
+            keywords.append(ast.keyword(arg=kw.arg, value=value))
+    return ast.Call(func=config.func, args=[], keywords=keywords)
+
+
+def _from_loop(
+    node: ast.Call,
+    config: ast.Call,
+    arg: ast.Name,
+    loop: tuple[ast.For, dict[str, int | None]],
+    scope: Scope,
+) -> list[Found] | None:
+    """``for fn, hints in TABLE: mcp.add_tool(fn, ...)`` over a table known statically."""
+    for_node, names = loop
+    items = _table(for_node.iter, scope)
+    if items is None:
+        return None
+    found = []
+    for item, home in items:
+        bound: dict[str, ast.expr | None] = {}
+        for var, index in names.items():
+            if index is None:
+                bound[var] = item
+            elif isinstance(item, ast.Tuple | ast.List) and index < len(item.elts):
+                bound[var] = item.elts[index]
+            else:
+                bound[var] = None
+        target = bound.get(arg.id)
+        if target is None:
+            continue
+        hit = _function(target, home)
+        if isinstance(target, ast.Constant) and isinstance(target.value, str):
+            name = target.value  # add_tool(name, handler, ...) in the low-level server
+        else:
+            name = ast.unparse(target).split(".")[-1]
+        fn, fn_scope = hit if hit else (None, home)
+        found.append(
+            _from_function(
+                fn, name, _overrides(config, bound), node.lineno, "fastmcp.loop", home, fn_scope
+            )
+        )
+    return found or None  # a table with no usable item keeps the placeholder
+
+
+def _registered_function(node: ast.Call, scope: Scope, parents: dict[int, ast.AST]) -> list[Found]:
+    """``mcp.tool()(fn)``, ``mcp.tool(fn, name=...)`` and ``mcp.add_tool(fn, ...)``."""
+    registration = _registration(node)
+    assert registration is not None and isinstance(registration[1], ast.Name)
+    config, arg = registration
+    loop = _loop(node, arg.id, parents)
+    if loop is not None:  # a loop name, never a function that happens to share it
+        looped = _from_loop(node, config, arg, loop, scope)
+        if looped is not None:
+            return looped
+        hit = None
+    else:
+        hit = _function(arg, scope)
+    fn, fn_scope = hit if hit else (None, scope)
+    return [_from_function(fn, arg.id, config, node.lineno, "fastmcp.call", scope, fn_scope)]
+
+
+def _own_decorator(
+    fn: ast.FunctionDef | ast.AsyncFunctionDef,
+) -> tuple[ast.Call, ast.Call, str] | None:
+    """A project's decorator that registers its argument or a ``functools.wraps`` wrapper.
+
+    Returns the registering call, its config call and the name of the decorator's parameter.
+    """
+    positional = fn.args.posonlyargs + fn.args.args
+    if len(positional) != 1 or (
+        fn.decorator_list and any(_is_tool_decorator(d) for d in fn.decorator_list)
+    ):
+        return None
+    param = positional[0].arg
+    wrappers = {param}
+    for sub in ast.walk(fn):
+        if isinstance(sub, ast.FunctionDef | ast.AsyncFunctionDef) and sub is not fn:
+            for dec in sub.decorator_list:
+                if (
+                    isinstance(dec, ast.Call)
+                    and _called(dec.func) == "wraps"
+                    and dec.args
+                    and isinstance(dec.args[0], ast.Name)
+                    and dec.args[0].id == param
+                ):
+                    wrappers.add(sub.name)
+    for sub in ast.walk(fn):
+        if isinstance(sub, ast.Call):
+            registration = _registration(sub)
+            if (
+                registration
+                and isinstance(registration[1], ast.Name)
+                and registration[1].id in wrappers
+            ):
+                return sub, registration[0], param
+    return None
+
+
+def _enclosing(node: ast.AST, parents: dict[int, ast.AST]) -> list[ast.AST]:
+    """The functions around ``node``, innermost first."""
+    out, current = [], parents.get(id(node))
+    while current is not None:
+        if isinstance(current, ast.FunctionDef | ast.AsyncFunctionDef):
+            out.append(current)
+        current = parents.get(id(current))
+    return out
 
 
 def extract(module: ast.Module, scope: Scope) -> list[Found]:
     found: list[Found] = []
+    defs: dict[str, list[ast.FunctionDef | ast.AsyncFunctionDef]] = {}
+    decorated: list[tuple[ast.FunctionDef | ast.AsyncFunctionDef, ast.Name]] = []
+    registrations: list[ast.Call] = []
     for node in ast.walk(module):
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+            defs.setdefault(node.name, []).append(node)
             for dec in node.decorator_list:
                 hit = _is_tool_decorator(dec)
                 if hit:
@@ -298,10 +477,13 @@ def extract(module: ast.Module, scope: Scope) -> list[Found]:
                         )
                     )
                     break
+            else:
+                decorated.extend((node, d) for d in node.decorator_list if isinstance(d, ast.Name))
         elif isinstance(node, ast.Call):
-            registered = _registered_function(node, scope)
-            if registered is not None:
-                found.append(registered)
+            registration = _registration(node)
+            if registration is not None:
+                if isinstance(registration[1], ast.Name):
+                    registrations.append(node)
                 continue
             fname = node.func.attr if isinstance(node.func, ast.Attribute) else None
             fname = fname or getattr(node.func, "id", None)
@@ -317,4 +499,43 @@ def extract(module: ast.Module, scope: Scope) -> list[Found]:
             found.append(
                 Found(node.lineno, "python.Tool", resolve(name_node, scope)[0], *desc, params)
             )
+
+    own: dict[int, tuple[ast.Call, ast.Call, str] | None] = {}
+
+    def registers(
+        fn: ast.FunctionDef | ast.AsyncFunctionDef,
+    ) -> tuple[ast.Call, ast.Call, str] | None:
+        if id(fn) not in own:
+            own[id(fn)] = _own_decorator(fn)
+        return own[id(fn)]
+
+    top = {id(stmt) for stmt in module.body}  # its bare uses may live in any file
+    used: set[int] = set()  # decorators with a bare use in this file
+    for node, dec in decorated:
+        local = defs.get(dec.id, [])
+        if len(local) == 1:
+            definition = local[0]
+        elif not local:
+            hit = _function(dec, scope)
+            definition = hit[0] if hit else None
+        else:
+            definition = None
+        registered = registers(definition) if definition is not None else None
+        if registered is not None:
+            used.add(id(definition))
+            overrides = _overrides(registered[1], {registered[2]: None})
+            found.append(
+                _from_function(
+                    node, node.name, overrides, dec.lineno, "fastmcp.own_decorator", scope
+                )
+            )
+    if registrations:  # most files register with decorators, so the parent map is rarely built
+        parents = {id(c): n for n in ast.walk(module) for c in ast.iter_child_nodes(n)}
+        for node in registrations:
+            if any(
+                (registers(fn) or (None,))[0] is node and (id(fn) in top or id(fn) in used)
+                for fn in _enclosing(node, parents)
+            ):
+                continue  # the decorated functions are the tools, found where they are defined
+            found.extend(_registered_function(node, scope, parents))
     return found

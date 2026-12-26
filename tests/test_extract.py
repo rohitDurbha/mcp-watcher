@@ -465,3 +465,63 @@ def test_one_unknown_name_in_a_long_chain_leaves_the_rest_readable(chained):
     for name in ("go_region", "ts_region"):
         tool = chained[name]
         assert (tool.description, tool.description_resolved) == (ELEVEN_LINES, False)
+
+
+# Functions registered in a loop or through a project's own decorator
+
+
+@pytest.fixture(scope="module")
+def py_indirect():
+    return extract_repo(FIXTURES / "python5", repo_url="r", commit="c").tools
+
+
+def described(tools):
+    return sorted((t.path, t.line, t.name, t.description, t.description_resolved) for t in tools)
+
+
+def test_python_loop_over_a_literal_table_registers_each_function(py_indirect):
+    loop = [t for t in py_indirect if t.path == "loop_server.py"]
+    assert described(loop) == [
+        ("loop_server.py", 22, "missing_helper", "", False),
+        ("loop_server.py", 22, "start_job", "Start a job by name.", True),
+        (
+            "loop_server.py",
+            22,
+            "video_list_models",
+            "List supported video model IDs without generating a video.",
+            True,
+        ),
+        ("loop_server.py", 28, "list_jobs", "List the jobs in one state.", True),
+        ("loop_server.py", 28, "start_job", "Start a job by name.", True),
+        ("loop_server.py", 30, "fn", "", False),
+        (
+            "loop_server.py",
+            44,
+            "analyze_system",
+            "Account for energy across connected components.",
+            True,
+        ),
+        ("loop_server.py", 44, "unknown_recipe", "{describe('other')}", False),
+    ]
+    by_line = {(t.line, t.name): t for t in loop}
+    assert [(p.name, p.text) for p in by_line[(22, "start_job")].params] == []
+
+
+def test_python_own_decorator_that_registers_a_wrapper(py_indirect):
+    wrapped = [t for t in py_indirect if t.path == "wrapped_server.py"]
+    assert described(wrapped) == [
+        (
+            "wrapped_server.py",
+            19,
+            "acpi_load",
+            "Load the ACPI tables of a running machine under a name.",
+            True,
+        ),
+        (
+            "wrapped_server.py",
+            36,
+            "system_overview",
+            "Load average, CPU count and memory availability.",
+            True,
+        ),
+    ]
