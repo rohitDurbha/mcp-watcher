@@ -63,10 +63,9 @@ def resolve(node: Any, scope: Scope, depth: int = 0) -> Resolved:
         return text(node)[1:-1].replace("\r", ""), True
     if kind == "parenthesized_expression" and node.named_children:
         return resolve(node.named_children[0], scope, depth + 1)
-    if kind == "binary_expression" and text(node.child_by_field_name("operator")) == "+":
-        left = resolve(node.child_by_field_name("left"), scope, depth + 1)
-        right = resolve(node.child_by_field_name("right"), scope, depth + 1)
-        return concat([left, right])
+    if _is_plus(node):
+        # A chain of plus signs is one level deep, however many literals it joins.
+        return concat([resolve(part, scope, depth + 1) for part in _operands(node)])
     if kind == "identifier":
         hit = scope.lookup(text(node))
         if hit is None:
@@ -79,6 +78,19 @@ def resolve(node: Any, scope: Scope, depth: int = 0) -> Resolved:
         if len(args) == 2 and _TRANSLATION_KEY.fullmatch(text(args[0])):
             return resolve(args[1], scope, depth + 1)
     return unresolved(text(node))
+
+
+def _is_plus(node: Any) -> bool:
+    return node.type == "binary_expression" and text(node.child_by_field_name("operator")) == "+"
+
+
+def _operands(node: Any) -> list[Any]:
+    """The operands of a left-nested chain such as ``a + b + c``, in source order."""
+    rights = []
+    while _is_plus(node):
+        rights.append(node.child_by_field_name("right"))
+        node = node.child_by_field_name("left")
+    return [node, *reversed(rights)]
 
 
 def _call_name(call: Any) -> str | None:

@@ -262,6 +262,20 @@ The old sparse checkout of `apomera/alloflow` finished in 363 seconds once its t
 
 A run started by hand on the evening of December 25 put this change on the live registry and passed in 50 minutes of pipeline time. `apomera/alloflow` was extracted with 173 tools across its registry entry, after 375 seconds for its clone and extraction together. The commit checks for 46,530 repositories took 761 seconds with none timed out, and all 1,789 changed repositories were extracted in 34 minutes. Two clones failed again, but neither failure came from the checkout. GitLab was still too busy to serve `gitlab-org/gitlab`, and the clone of `adam-j-ali/permtracker` ran past its limit, although it cloned in 7 seconds on the test machine an hour later. The run kept 423,358 distinct scores and scored only the other 39,107. The second stage read 6 medium matches, and the main process peaked at 4.18 GB, which is the highest peak so far and still far below the 16 GB on the runner. The snapshot reached the data branch with two new flags and none cleared. The frame for sample C grew to 10 repositories with 18 counted flags, and no flag in it was read.
 
+The scheduled run on December 26, 2026 started at 16:52 UTC and passed in 67 minutes of pipeline time. The commit checks for 46,807 repositories took 977 seconds with none timed out, and all 3,391 changed repositories were extracted in 46 minutes while one clone failed. The registry now lists 107,045 entries, and 63,253 of them point at a repository. The run kept 402,526 distinct scores and scored only the other 61,601. The second stage read 12 medium matches, and the main process peaked at 4.13 GB. Every progress line showed at least 8.4 GB of memory available and 82 GB of free disk. The snapshot reached the data branch with two new flags and one cleared flag, and the pages workflow deployed the site from it.
+
+A count over the distinct tools of that run showed that long chains of plus signs were cut short. Each operand of a chain used up one level of the depth limit of eight, so a description written as one literal per line lost its first parts. Those parts reached the rules as raw source code with quotes and plus signs, and the whole description was marked as unresolved. About 2,600 of the 29,377 unresolved descriptions had this shape, in about 750 repositories written in TypeScript, Go and Python. A chain now counts as one level however many literals it joins, and each operand keeps the full limit for its own names and calls. One unknown name inside a chain keeps its short placeholder, and every literal around it now reads as plain text.
+
+Both versions read the same clones of real repositories on December 26. One sample held 39 repositories drawn with a fixed seed from those with this shape, and another held 38 random repositories with tools. The benchmark and attack repositories were read as a third sample.
+
+| Same clones on December 26, 2026 | Repositories | Tools | Changed descriptions | Now fully resolved | Changed parameter texts |
+|---|---|---|---|---|---|
+| Repositories with long chains | 39 | 1,898 | 89 | 78 | 4 |
+| Random repositories with tools | 38 | 397 | 0 | 0 | 0 |
+| Benchmark and attack repositories | 44 | 2,865 | 6 | 3 | 0 |
+
+Every tool was found again with the same name, file and line, and no description that version 5 had fully resolved changed at all. The first two samples took 76 seconds to extract against 73 seconds before, which sits inside the noise of the test machine. Scored with the rules and the classifier, the 92 changed tools held no counted flag before or after the change. The six changed benchmark tools come from the firecrawl server and the reference filesystem server, and all six stay at level none. No tool text in the five attack repositories changed, so the recall and false positive figures of the frozen policy stay as they are. The policy itself did not change, and new text that raises a flag joins the frame for sample C as the text of version 5 did. The extractor moved to version 6, so the next scheduled run extracts every repository again. The last full extraction took 150 minutes inside a budget of 220, and any repository left over waits as pending for the following run.
+
 ## Phase 5. Public site
 
 A static site on GitHub Pages offers search, a page per server with flagged evidence, trend charts and a methodology page with a dispute link.
@@ -351,6 +365,7 @@ The scheduled run on December 19 printed a frame of 5 repositories with 8 counte
 The scheduled run on December 20 passed in 49 minutes with a peak of 3.63 GB, and its frame still held 5 repositories with 8 counted flags.
 The scheduled run on December 21 and the two test runs that evening printed the same frame of 5 repositories with 8 counted flags. The frame has now stayed flat for three scheduled runs, so the estimate of about four more weeks is too hopeful.
 The frame started to grow again after that pause. The scheduled run on December 22 still printed 5 repositories with 8 counted flags, while the run on December 23 printed 8 repositories with 13 counted flags. The run on December 24 printed 9 repositories with 16 counted flags. From December 16 to December 24 the frame grew from 1 to 9 repositories, which is still about one repository a day. At that pace the 21 missing repositories should arrive in the middle of January 2027. These figures come from the counts in the run summaries, and no flag in the frame was read.
+The scheduled run on December 26 printed a frame of 12 repositories with 19 counted flags, and no flag in it was read.
 
 The analysis of sample C is now fixed in `research/score_sample_c.py`, written on December 20 before any tool in the frame was drawn or read. Its draft mode turns a drawn sample into `datasets/registry_review_c.json` with every label empty, in the format of the earlier samples. Its scoring mode refuses any tool without a known label and a reason, and it writes no result while the reviewer field still says the labels are pending. The baseline is sample B at draw time over all 50 tools that were counted then, of which 4 deserved a look. That gives 8 percent with an interval of 3 to 19 percent. The figure of 9 percent quoted above came from the 46 tools that the experiment could still match to their text, so the whole sample is the fairer baseline. The script reports the ratio of the two point estimates and also whether the two intervals are fully separate, so both readings of a doubling stay visible.
 
@@ -362,7 +377,7 @@ The phase7 workflow gained a `frozen` stage that scores the deployed head withou
 | At least 14 of 16 real attacks | 14 with the watch tier and 12 as counted flags |
 | No new false positives on curated benign tools | Met with 0 of 529 |
 | Sample B precision at least doubles | Met at 25 percent against 9 percent, with wide intervals |
-| Sample C precision at least doubles | Waiting for 20 more repositories with new flags, as of December 25 |
+| Sample C precision at least doubles | Waiting for 18 more repositories with new flags, as of December 26 |
 | Daily run inside its time budget | Met at 150 minutes for a full extraction against a limit of 300 |
 
 ## Needs Rohit

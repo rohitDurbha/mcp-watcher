@@ -420,3 +420,48 @@ def test_ts_a_computed_name_keeps_its_short_placeholder(tmp_path):
     )
     (tool,) = extract_repo(tmp_path, repo_url="r", commit="c").tools
     assert tool.name == "{toolName}"
+
+
+# Long chains of plus signs, where every operand used to cost one level of the depth limit
+
+
+@pytest.fixture(scope="module")
+def chained():
+    return by_name(extract_repo(FIXTURES / "concat", repo_url="r", commit="c").tools)
+
+
+TWELVE_PARTS = (
+    "Part one. Part two. Part three. Part four. Part five. Part six. Part seven. "
+    "Part eight. Part nine. Part ten. Part eleven. Part twelve."
+)
+ELEVEN_LINES = (
+    "Line one. Line two. Line three. Line four. Line five. Line six. {region} Line seven. "
+    "Line eight. Line nine. Line ten. Line eleven."
+)
+
+
+def test_chained_constants_resolve_in_every_language(chained):
+    assert set(chained) == {"go_search", "go_region", "ts_list", "ts_region", "py_fetch"}
+    for name, line in (("go_search", 20), ("ts_list", 17), ("py_fetch", 22)):
+        tool = chained[name]
+        assert (tool.description, tool.description_resolved, tool.line) == (
+            TWELVE_PARTS,
+            True,
+            line,
+        )
+
+
+def test_chained_parameter_text_resolves(chained):
+    assert param_texts(chained["ts_list"]) == [
+        (
+            "folder",
+            "Folder one. Folder two. Folder three. Folder four. Folder five. Folder six. "
+            "Folder seven. Folder eight. Folder nine. Folder ten.",
+        )
+    ]
+
+
+def test_one_unknown_name_in_a_long_chain_leaves_the_rest_readable(chained):
+    for name in ("go_region", "ts_region"):
+        tool = chained[name]
+        assert (tool.description, tool.description_resolved) == (ELEVEN_LINES, False)

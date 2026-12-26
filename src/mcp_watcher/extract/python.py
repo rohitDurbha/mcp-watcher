@@ -57,7 +57,12 @@ def resolve(node: ast.AST, scope: Scope, depth: int = 0) -> Resolved:
                 parts.append(resolve(value, scope, depth + 1))
         return concat(parts)
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
-        return concat([resolve(node.left, scope, depth + 1), resolve(node.right, scope, depth + 1)])
+        # A chain of plus signs is one level deep, however many literals it joins.
+        rights = []
+        while isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+            rights.append(node.right)
+            node = node.left
+        return concat([resolve(part, scope, depth + 1) for part in [node, *reversed(rights)]])
     if isinstance(node, ast.Name):
         hit = scope.lookup(node.id)
         if hit is None:
