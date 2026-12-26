@@ -260,6 +260,8 @@ The benchmark on December 25 cloned each repository three ways on a machine with
 
 The old sparse checkout of `apomera/alloflow` finished in 363 seconds once its time limit was lifted, and it extracted the same 173 tools as the new one. In `clickhouse/loom` a new commit landed between the old clone and the other two, which were identical. The seventeenth slow repository, `cotal-ai/cotal`, was left out because the benchmark process ran out of memory on this small machine. For most repositories the change saves little, because they hold no large source files at all. Its value lies in the few repositories that held a clone slot for minutes and then failed every day.
 
+A run started by hand on the evening of December 25 put this change on the live registry and passed in 50 minutes of pipeline time. `apomera/alloflow` was extracted with 173 tools across its registry entry, after 375 seconds for its clone and extraction together. The commit checks for 46,530 repositories took 761 seconds with none timed out, and all 1,789 changed repositories were extracted in 34 minutes. Two clones failed again, but neither failure came from the checkout. GitLab was still too busy to serve `gitlab-org/gitlab`, and the clone of `adam-j-ali/permtracker` ran past its limit, although it cloned in 7 seconds on the test machine an hour later. The run kept 423,358 distinct scores and scored only the other 39,107. The second stage read 6 medium matches, and the main process peaked at 4.18 GB, which is the highest peak so far and still far below the 16 GB on the runner. The snapshot reached the data branch with two new flags and none cleared. The frame for sample C grew to 10 repositories with 18 counted flags, and no flag in it was read.
+
 ## Phase 5. Public site
 
 A static site on GitHub Pages offers search, a page per server with flagged evidence, trend charts and a methodology page with a dispute link.
@@ -360,7 +362,7 @@ The phase7 workflow gained a `frozen` stage that scores the deployed head withou
 | At least 14 of 16 real attacks | 14 with the watch tier and 12 as counted flags |
 | No new false positives on curated benign tools | Met with 0 of 529 |
 | Sample B precision at least doubles | Met at 25 percent against 9 percent, with wide intervals |
-| Sample C precision at least doubles | Waiting for 21 more repositories with new flags, as of December 25 |
+| Sample C precision at least doubles | Waiting for 20 more repositories with new flags, as of December 25 |
 | Daily run inside its time budget | Met at 150 minutes for a full extraction against a limit of 300 |
 
 ## Needs Rohit
