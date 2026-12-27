@@ -45,7 +45,7 @@ flowchart LR
   P --> W[Static site on GitHub Pages]
 ```
 
-The daily workflow checks about thirty thousand linked repositories, clones only the ones whose commit changed, and parses Python, TypeScript, JavaScript and Go without installing or running anything. The extractor follows constants across files to rebuild descriptions that are assembled in code, and it recovers the full text for more than 99 percent of tools. Explainable rules look for the patterns that published attacks rely on, and a logistic regression classifier over TF-IDF features and the rule signals adds a second opinion.
+The daily workflow checks about thirty thousand linked repositories, clones only the ones whose commit changed, and parses Python, TypeScript, JavaScript, Go and Rust without installing or running anything. The extractor follows constants across files to rebuild descriptions that are assembled in code, and it recovers the full text for more than 99 percent of tools. Explainable rules look for the patterns that published attacks rely on, and a logistic regression classifier over TF-IDF features and the rule signals adds a second opinion.
 
 ## Results
 

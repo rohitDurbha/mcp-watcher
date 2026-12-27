@@ -251,11 +251,15 @@ On the first live run the stage read 71 medium matches and kept 46. Among the cl
 
 Extractor version 5 reads parameter text that earlier versions missed, so the policy now sees more text on every tool. The `frozen` stage of the phase7 workflow scores the benchmark and the real attacks with the deployed head and its threshold, and it trains nothing. On the extraction of December 17 it reproduced every number above for samples A and dev, whose text still came from the version 4 cache. On the benchmark and the attacks, read by version 5, the frozen policy counted 12 of the 16 real attacks and 14 with the watch tier. It raised no false positive among the 535 curated benign tools in that extraction, and the first stage alone raised one. The raw output lives in `docs/results/phase7_frozen_extractor5.json`.
 
-### Extractor version 8 and one new label rule
+### Extractor versions 8 and 9 and one new label rule
 
 Extractor version 8 reads Python tools written as dict literals, which added eight tools to the benchmark and attack repositories on December 27, 2026. Three of them are plain file tools in an eval folder of `awslabs/mcp`, and they fall under the existing benign rule for that repository. One sits in the teaching dashboard of `harishsg993010/damn-vulnerable-mcp-server` and falls under its existing exclusion. The other five are test payloads in example scripts of `cisco-ai-defense/mcp-scanner`, and the benign rule for its `examples/` folder would have labeled them as benign. A new rule excludes those scripts, and it was written after reading the new text and before any evaluation ran. No real attack and no tool in the benign test split changed.
 
 `research/train_eval.py` then ran on both extractions of the same day with the new labels. The rules kept a PR-AUC of 0.80 with an interval of 0.58 to 0.96, a recall of 13 of 16 real attacks and one false positive in 531 benign tools. The rules or model policy kept 14 of 16 real attacks with one false positive. The combined model moved from 0.879 to 0.876, and the text model moved from 11 to 12 of 16 real attacks at its threshold. Those two shifts come from three more benign training rows, and they sit far inside their intervals. Every held-out attack family moved by one point at most. The deployed model stays watcher-lr-2, and the raw output lives in `docs/results/extractor8_eval.json`.
+
+The `frozen` stage of the phase7 workflow then scored the version 8 extraction with the deployed head and its threshold. The frozen policy counted 12 of the 16 real attacks and 14 with the watch tier, with no false positive among 531 curated benign tools. The first stage alone raised one false positive, as it did before.
+
+Extractor version 9 reads Rust, which adds five tools from `elastic/mcp-server-elasticsearch` to the benchmark. They fall under the benign rule for benchmark repositories, and none of them raises a finding at any level. The full evaluation on this extraction kept every rules and policy number above. The combined model reached 0.877, and the text model counted 11 of 16 real attacks at its threshold, which is where it stood before version 8. The raw output lives in `docs/results/extractor9_eval.json`.
 
 ## Comparison with earlier work
 

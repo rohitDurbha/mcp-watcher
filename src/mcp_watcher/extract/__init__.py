@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from ..models import Tool
-from . import golang, manifest, python, typescript
+from . import golang, manifest, python, rust, typescript
 from .common import Scope, register
 from .found import Found
 
@@ -24,11 +24,14 @@ SKIP_DIRS = {
     "__pycache__", ".venv", "venv", "site-packages", ".next",
     "test", "tests", "__tests__", "spec", "testdata", "__mocks__", "e2e",
 }  # fmt: skip
-SKIP_SUFFIXES = (".d.ts", ".min.js", ".test.ts", ".spec.ts", ".test.js", ".spec.js", "_test.go")
+SKIP_SUFFIXES = (
+    ".d.ts", ".min.js", ".test.ts", ".spec.ts", ".test.js", ".spec.js", "_test.go", "_test.rs",
+    "_tests.rs",
+)  # fmt: skip
 MAX_FILE_BYTES = 512_000
 MAX_FILES = 5_000
 
-_LANGS = (python, typescript, golang)
+_LANGS = (python, typescript, golang, rust)
 # Every file that an extractor can read matches one of these, so a clone needs nothing else.
 CHECKOUT_PATTERNS = (
     *(f"*{suffix}" for lang in _LANGS for suffix in lang.SUFFIXES),
@@ -136,6 +139,9 @@ def extract_repo(
 
     tools = result.tools
     for path, lang, source, scope in units:
+        wanted = getattr(lang, "wanted", None)
+        if wanted is not None and not wanted(source):
+            continue  # a large Rust crate spends most of its time in files with no tools
         rel = path.relative_to(repo_root).as_posix()
         tree = _parse(lang, path, source)
         tools.extend(make(f, rel, lang.LANGUAGE) for f in lang.extract(tree, scope))

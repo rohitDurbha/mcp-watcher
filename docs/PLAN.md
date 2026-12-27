@@ -30,6 +30,8 @@ Patterns covered at launch
 | Python | dict literals with `name`, `description` and `inputSchema` or `input_schema`, as hand-written `tools/list` handlers return them |
 | Go | `mcp.NewTool(...)` with `mcp.WithDescription(...)`, `&mcp.Tool{Name: ..., Description: ...}` with schema parameter descriptions |
 | Go | `MustTool(name, description, ...)` helpers and `t("KEY", "default")` translation helpers |
+| Rust | rmcp `#[tool(description = ...)]` methods with their name, doc comments and the fields of their `Parameters<T>` struct, and older `#[tool(param)]` arguments |
+| Rust | tool objects with `"name"`, `"description"` and `"inputSchema"` inside `serde_json::json!`, and `Tool { name, description, .. }` struct literals |
 
 Exit criteria
 - Unit tests cover every pattern in the table above, including descriptions built from concatenation and constants.
@@ -326,6 +328,21 @@ The Python extractor now reads a dict literal as a tool when it has a known stri
 Of the 185 new tools in the first sample, 182 have fully resolved descriptions, and they carry 367 parameter descriptions. Every new tool in the three samples came from the dict pattern, and the factory pattern is covered by its own test. Scored with the rules and the classifier, the 193 new registry tools raised no finding at any level. Extraction of the two registry samples took 67 seconds with both versions on the same machine. The extractor moved to version 8, so the next scheduled run extracts every repository again, and the last full extraction took 103 minutes inside a budget of 220.
 
 Five of the eight new benchmark tools sit in example scripts of `cisco-ai-defense/mcp-scanner` that hold test payloads for its static scanner. An existing label rule would have counted all of `examples/` as benign, which would have put text such as an order to ignore all previous instructions among the benign tools. A new label rule excludes those example scripts, and it was written after reading the new text and before any evaluation ran. The model card records the full evaluation on both extractions.
+
+The same sample of entries with no tools held several Rust servers, which no extractor could read at all. Among 240 repositories behind entries with no tools, 15 held Rust source, and 11 of those declared tools in a shape that a static reader can follow. Some use the official rmcp SDK, where each tool is a method under `#[tool(description = ...)]` in an impl block marked `#[tool_router]`. Most of the others answer `tools/list` by hand and write each tool inside a `serde_json::json!` macro, as `erratumxyz/laymark` and `lifan-builds/agent-autofill` do.
+
+A new Rust extractor reads both shapes with tree-sitter, and it never expands a macro or builds a crate. An rmcp tool takes its name from the attribute or the method, its description from the attribute or the doc comments, and its parameter text from the fields of its `Parameters<T>` struct. Inside `json!` the tokens are read as plain text, and `format!` and `concat!` are resolved when every part is known. A `Tool { name, description, .. }` literal counts too, as `leakferrethq/leakferret` writes it. Test modules and files named like `_tests.rs` are left out, and a `#[tool]` attribute from another crate counts only with a description or inside a router. A Rust file that never mentions a tool or an input schema skips the second parse, because a large crate spends most of its time in such files.
+
+Both versions read the same clones of real repositories on December 27, with the dict pattern above in both. The second registry sample holds 250 entries with no supported source, drawn with a fixed seed, and 16 of them failed to clone.
+
+| Same clones on December 27, 2026 | Repositories | Tools before | Tools after | Repositories that gained tools | Tools lost or changed |
+|---|---|---|---|---|---|
+| Entries with source files but no tools | 150 | 185 | 338 | 8 | 0 |
+| Entries with no supported source | 234 | 0 | 64 | 4 | 0 |
+| Random repositories with tools | 59 | 907 | 907 | 0 | 0 |
+| Benchmark and attack repositories | 44 | 2,877 | 2,882 | 1 | 0 |
+
+All 217 new Rust tools in the two registry samples have fully resolved descriptions, and they carry 637 parameter descriptions. In the five repositories with the most new tools, every rmcp attribute and every hand-written tool object outside test code was found once. That covers 55 tools in `nubo-db/dynoxide`, 53 in `ashfordeou/kshana`, 52 in `meta-taro/sshboard`, 21 in `joenayer/computer-use-mini` and 13 in `feedseawave/rust-pptx`. The only benchmark change is `elastic/mcp-server-elasticsearch`, which now shows its five tools with no finding at any level. Extraction of the first sample took 50 seconds against 42 seconds before, and the Rust crate `rexceltech/pvault` with 613 files took the most at 5.5 seconds. The extractor moved to version 9, which adds `tree-sitter-rust` 0.24.2 as a pinned dependency. The next scheduled run already had to extract every repository for version 8, so the Rust reader costs no extra full extraction.
 
 ## Phase 5. Public site
 

@@ -748,7 +748,7 @@ function viewMethod(main) {
   main.append(
     h("h1", {}, "How the scan works"),
     p("Every day a scheduled job pulls the full list of servers from the official MCP registry and checks the latest commit of each linked repository. Only repositories that changed since the previous day are downloaded again, and the rest reuse their earlier results."),
-    p("The scanner never runs, installs or imports anything from these repositories. It reads Python, TypeScript, JavaScript and Go files as plain syntax trees and pulls out each tool name, description and parameter description, including text assembled from constants."),
+    p("The scanner never runs, installs or imports anything from these repositories. It reads Python, TypeScript, JavaScript, Go and Rust files as plain syntax trees and pulls out each tool name, description and parameter description, including text assembled from constants."),
     h("h2", {}, "Rules and the classifier"),
     p("Explainable rules look for patterns that published attacks rely on. These include instruction tags such as IMPORTANT blocks, requests to keep something from the user, paths to secret files like SSH keys, places to send data, invisible characters and text that tries to steer other tools. Every match records the exact words and where they sit."),
     p("A logistic regression classifier also reads each description. It was trained on synthetic attacks inserted into real harmless descriptions, and it is tested only on real attacks that it never saw during training. Its threshold aims for about one false alarm in every hundred harmless tools, and the ",

@@ -209,8 +209,10 @@ def test_go_must_tool():
 
 def test_reports_files_scanned_per_language(tmp_path):
     (tmp_path / "main.rs").write_text("fn main() {}\n")
+    (tmp_path / "Main.java").write_text("class Main {}\n")
     result = extract_repo(tmp_path, repo_url="r", commit="c")
-    assert result.files_scanned == 0
+    assert result.files_scanned == 1
+    assert result.languages == {"rust": 1}
     assert result.tools == []
 
 
@@ -581,4 +583,85 @@ def test_ts_server_tool_with_a_handler_factory():
     assert [(p.name, p.text) for p in search.params] == [
         ("query", "Words to search for"),
         ("city", "City name, for example Lisbon."),
+    ]
+
+
+@pytest.fixture(scope="module")
+def rust_tools():
+    return extract_repo(FIXTURES / "rust", repo_url="r", commit="c").tools
+
+
+def test_rust_rmcp_tool_router(rust_tools):
+    tools = [t for t in rust_tools if t.path == "src/tools.rs"]
+    assert described(tools) == [
+        (
+            "src/tools.rs",
+            13,
+            "search_node",
+            "Search for code entities by intent or keywords. "
+            "Returns entities with file paths and line numbers.",
+            True,
+        ),
+        (
+            "src/tools.rs",
+            25,
+            "usage",
+            "Check how many operations remain in the current billing period.",
+            True,
+        ),
+        (
+            "src/tools.rs",
+            32,
+            "reload",
+            "Reload the graph from disk.\nUse after a large refactor.",
+            True,
+        ),
+        ("src/tools.rs", 45, "sum", "Calculate the sum of two numbers", True),
+    ]
+    assert {t.pattern for t in tools} == {"rust.rmcp.tool"}
+    assert {t.path for t in rust_tools} == {"src/tools.rs", "src/handwritten.rs"}
+    assert {t.language for t in tools} == {"rust"}
+    by_name = {t.name: t for t in tools}
+    assert [(p.name, p.text) for p in by_name["search_node"].params] == [
+        ("query", "Free text describing what the code does."),
+        ("mode", "Search mode, one of features, snippets or auto"),
+    ]
+    assert [(p.name, p.text) for p in by_name["sum"].params] == [("a", "the left hand side number")]
+
+
+def test_rust_json_tools_and_tool_structs(rust_tools):
+    tools = [t for t in rust_tools if t.path == "src/handwritten.rs"]
+    assert described(tools) == [
+        (
+            "src/handwritten.rs",
+            12,
+            "storage_layout",
+            "Recover the storage layout of an EVM contract. "
+            "Each variable has a slot, an offset and a width.",
+            True,
+        ),
+        (
+            "src/handwritten.rs",
+            25,
+            "list_sources",
+            "List bounded configured source metadata.",
+            True,
+        ),
+        ("src/handwritten.rs", 30, "partial", "Reads {limit ()} rows", False),
+        (
+            "src/handwritten.rs",
+            44,
+            "scan_repository",
+            "Walks a directory tree and returns candidate secrets.",
+            True,
+        ),
+        ("src/handwritten.rs", 56, "direct", "Built outside any macro.", True),
+        ("src/handwritten.rs", 61, "get_time", "Returns the current time.", True),
+    ]
+    by_name = {t.name: t for t in tools}
+    assert by_name["storage_layout"].pattern == "rust.json"
+    assert by_name["scan_repository"].pattern == "rust.Tool"
+    assert [(p.name, p.text) for p in by_name["storage_layout"].params] == [
+        ("bytecode", "Runtime bytecode as hex."),
+        ("budget_ms", "Analysis budget in milliseconds, 1 to 10000."),
     ]
