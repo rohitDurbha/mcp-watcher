@@ -459,6 +459,30 @@ def _enclosing(node: ast.AST, parents: dict[int, ast.AST]) -> list[ast.AST]:
     return out
 
 
+_DICT_SCHEMA_KEYS = ("inputSchema", "input_schema")
+
+
+def _from_dict(node: ast.Dict, scope: Scope) -> Found | None:
+    """A tool written as a dict literal, as hand-written tools/list handlers return them.
+
+    The dict needs a name, a description and an MCP input schema, and the name must be a
+    known string. A helper that builds the dict from its own parameters is left out,
+    because its callers are the real tools.
+    """
+    fields: dict[str, ast.expr] = {}
+    for key, value in zip(node.keys, node.values, strict=True):
+        if isinstance(key, ast.Constant) and isinstance(key.value, str):
+            fields[key.value] = value
+    schema = next((fields[k] for k in _DICT_SCHEMA_KEYS if k in fields), None)
+    if schema is None or "name" not in fields or "description" not in fields:
+        return None
+    name, name_ok = resolve(fields["name"], scope)
+    if not name_ok or not name:
+        return None
+    desc = resolve(fields["description"], scope)
+    return Found(node.lineno, "python.dict", name, *desc, _schema_params(schema, scope))
+
+
 def extract(module: ast.Module, scope: Scope) -> list[Found]:
     found: list[Found] = []
     defs: dict[str, list[ast.FunctionDef | ast.AsyncFunctionDef]] = {}
@@ -479,6 +503,10 @@ def extract(module: ast.Module, scope: Scope) -> list[Found]:
                     break
             else:
                 decorated.extend((node, d) for d in node.decorator_list if isinstance(d, ast.Name))
+        elif isinstance(node, ast.Dict):
+            hit = _from_dict(node, scope)
+            if hit is not None:
+                found.append(hit)
         elif isinstance(node, ast.Call):
             registration = _registration(node)
             if registration is not None:

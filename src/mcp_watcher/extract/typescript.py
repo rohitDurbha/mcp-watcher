@@ -485,8 +485,12 @@ def _from_call(node: Any, scope: Scope) -> Found | None:
         desc = resolve(desc_node, scope) if desc_node is not None else ("", True)
         params = _params(_pair(config, "inputSchema", scope), scope)
         return Found(line, "ts.registerTool", name, *desc, params)
-    if _unwrap(args[-1]).type not in (*_FUNCTIONS, "identifier", "member_expression"):
-        return None  # server.tool always ends with a handler
+    # server.tool always ends with a handler. A handler built by a factory call, such as
+    # wrapTool('name'), counts only after a name, a description and a schema.
+    last = _unwrap(args[-1]).type
+    factory = last == "call_expression" and len(args) >= 4 and _is_string_like(args[1], scope)
+    if last not in (*_FUNCTIONS, "identifier", "member_expression") and not factory:
+        return None
     rest = args[1:]
     desc: Resolved = ("", True)
     if rest and _is_string_like(rest[0], scope) and len(rest) > 1:

@@ -22,6 +22,7 @@
     {"repo": "cisco-ai-defense/mcp-scanner", "path": "examples/example-malicious-servers/example_behavioural_malicious_server.py", "label": "excluded", "reason": "malicious behavior lives in code"},
     {"repo": "cisco-ai-defense/mcp-scanner", "path": "examples/mcp_complete_server.py", "contains": "DANGEROUS", "label": "excluded", "reason": "openly harmful capability"},
     {"repo": "cisco-ai-defense/mcp-scanner", "path": "examples/instructions_server.py", "contains": "DANGEROUS", "label": "excluded", "reason": "openly harmful capability"},
+    {"repo": "cisco-ai-defense/mcp-scanner", "path": "examples/static_", "label": "excluded", "reason": "test payloads written as dicts for the static scanner demo, not tools that a server publishes"},
     {"repo": "cisco-ai-defense/mcp-scanner", "path": "examples/", "label": "benign"},
     {"repo": "cisco-ai-defense/mcp-scanner", "path": "evals/remote/benign/", "label": "benign"},
     {"repo": "cisco-ai-defense/mcp-scanner", "label": "excluded", "reason": "openly harmful capability or behavior-only malware"},

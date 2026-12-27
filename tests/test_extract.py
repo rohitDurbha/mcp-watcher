@@ -525,3 +525,60 @@ def test_python_own_decorator_that_registers_a_wrapper(py_indirect):
             True,
         ),
     ]
+
+
+def test_python_dict_literal_tools():
+    tools = extract_repo(FIXTURES / "python6", repo_url="r", commit="c").tools
+    assert described(tools) == [
+        (
+            "dict_server.py",
+            15,
+            "telys_search",
+            "Semantic and lexical search over a memory collection. "
+            "Use to recall stored notes before answering.",
+            True,
+        ),
+        (
+            "dict_server.py",
+            31,
+            "phases_agents_detect",
+            "Detecte localement le profil borne d'une cible.",
+            True,
+        ),
+        ("dict_server.py", 40, "partial", "{HELP_FROM_ELSEWHERE}", False),
+    ]
+    by_name = {t.name: t for t in tools}
+    assert {t.pattern for t in tools} == {"python.dict"}
+    assert [(p.name, p.text) for p in by_name["telys_search"].params] == [
+        ("query", "text query to embed"),
+        ("where", "optional single-key equality filter"),
+    ]
+    assert [(p.name, p.text) for p in by_name["phases_agents_detect"].params] == [
+        ("target", "Chemin absolu local du projet.")
+    ]
+
+
+def test_ts_server_tool_with_a_handler_factory():
+    tools = extract_repo(FIXTURES / "ts6", repo_url="r", commit="c").tools
+    assert described(tools) == [
+        (
+            "bridge.mjs",
+            14,
+            "search_events",
+            "Searches events and places across cities and dates.",
+            True,
+        ),
+        (
+            "bridge.mjs",
+            22,
+            "get_tonight_in_city",
+            "Returns events happening tonight in the specified city.",
+            True,
+        ),
+    ]
+    search = next(t for t in tools if t.name == "search_events")
+    assert search.pattern == "ts.server.tool"
+    assert [(p.name, p.text) for p in search.params] == [
+        ("query", "Words to search for"),
+        ("city", "City name, for example Lisbon."),
+    ]

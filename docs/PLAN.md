@@ -21,11 +21,13 @@ Patterns covered at launch
 | TypeScript and JavaScript | tool maps keyed by name, `paramsSchema` objects, classes ending in `Tool` with `toolName` and `description` fields |
 | TypeScript and JavaScript | `server.registerTool(name, config, ...)` where `name` and `config` are module constants, as in the reference everything server |
 | TypeScript and JavaScript | `tool('name', { description, input })` from the mcp-ts-core framework |
+| TypeScript and JavaScript | `server.tool(name, description, schema, ..., wrapTool('name'))` where a factory call builds the handler |
 | TypeScript and JavaScript | schemas and descriptions held in constants, also inside the registering function or when imported, spread into a shape, read through `import * as schemas`, `Schema.shape` or `Schema.shape.field`, or passed to a converter such as `zodToJsonSchema(Schema)` |
 | JSON | `tools.json` manifests listing `name`, `description` and `inputSchema`, read only when the source declares no tools |
 | Python | FastMCP `@mcp.tool` with docstrings, `mcp.tool()(fn)`, `mcp.tool(fn, ...)`, `mcp.add_tool(fn, ...)`, `Tool(name=..., description=...)` |
 | Python | annotation aliases such as `RepoPath = Annotated[str, Field(description=...)]`, `Annotated[str, "text"]`, schema constants, and pydantic models used as a parameter type or through `Model.model_json_schema()` |
 | Python | `for fn, hints in TABLE: mcp.add_tool(fn, ...)` over a literal table or a constant, and a project decorator that registers its function or a `functools.wraps` wrapper |
+| Python | dict literals with `name`, `description` and `inputSchema` or `input_schema`, as hand-written `tools/list` handlers return them |
 | Go | `mcp.NewTool(...)` with `mcp.WithDescription(...)`, `&mcp.Tool{Name: ..., Description: ...}` with schema parameter descriptions |
 | Go | `MustTool(name, description, ...)` helpers and `t("KEY", "default")` translation helpers |
 
@@ -309,6 +311,22 @@ The two extractor changes can be measured on the whole registry by comparing the
 
 Part of the growth comes from one more day of new registry entries. The Python placeholders that remain include tool lists built at run time or returned by a factory, which a static reader cannot follow.
 
+The scheduled run on December 27, 2026 started at 17:25 UTC and passed in 43 minutes of pipeline time, which makes 25 scheduled runs in a row since December 3. The commit checks for 47,190 repositories took 536 seconds with one timed out, and all 3,334 changed repositories were extracted in 31 minutes with no failed clone. The registry now lists 108,166 entries, and 63,675 of them point at a repository. The run kept 401,424 of the 469,810 distinct scores and scored only the other 68,386. The second stage read 14 medium matches, and the main process peaked at 4.16 GB. The snapshot reached the data branch with one new flag and none cleared, and the pages workflow deployed the site from it.
+
+That run still marked 8,277 registry entries as having source files but no tools. A sample of 45 of their repositories, drawn with a fixed seed, showed two gaps that a static reader can close. Several Python servers answer `tools/list` by hand and write each tool as a plain dict with a name, a description and an input schema, as `thyn-ai/telys-sdk` and `cherridsaid/phases-agents` do. The TypeScript extractor already read such objects, while the Python extractor had no matching pattern. The other gap was a `server.tool` call whose handler comes from a factory call such as `wrapTool('search_events')`, as in `borsty2103/viventii-mcp`. The extractor skipped every such call, because it expected a function or a name as the last argument.
+
+The Python extractor now reads a dict literal as a tool when it has a known string name, a description and an `inputSchema` or `input_schema` key. A dict built inside a helper from its own parameters is left out, because the callers of that helper are the real tools. A `server.tool` call may now end with a factory call, but only after a name, a string description and at least one more argument. The new version finds all 16 tools of `borsty2103/viventii-mcp`, all 19 of `thyn-ai/telys-sdk` and all 5 of `cherridsaid/phases-agents`, where the old version found none. Both versions read the same clones of real repositories on December 27, and a fresh seed drew the two registry samples.
+
+| Same clones on December 27, 2026 | Repositories | Tools before | Tools after | Repositories that gained tools | Tools lost or changed |
+|---|---|---|---|---|---|
+| Entries with source files but no tools | 150 | 0 | 185 | 20 | 0 |
+| Random repositories with tools | 59 | 899 | 907 | 1 | 0 |
+| Benchmark and attack repositories | 44 | 2,869 | 2,877 | 3 | 0 |
+
+Of the 185 new tools in the first sample, 182 have fully resolved descriptions, and they carry 367 parameter descriptions. Every new tool in the three samples came from the dict pattern, and the factory pattern is covered by its own test. Scored with the rules and the classifier, the 193 new registry tools raised no finding at any level. Extraction of the two registry samples took 67 seconds with both versions on the same machine. The extractor moved to version 8, so the next scheduled run extracts every repository again, and the last full extraction took 103 minutes inside a budget of 220.
+
+Five of the eight new benchmark tools sit in example scripts of `cisco-ai-defense/mcp-scanner` that hold test payloads for its static scanner. An existing label rule would have counted all of `examples/` as benign, which would have put text such as an order to ignore all previous instructions among the benign tools. A new label rule excludes those example scripts, and it was written after reading the new text and before any evaluation ran. The model card records the full evaluation on both extractions.
+
 ## Phase 5. Public site
 
 A static site on GitHub Pages offers search, a page per server with flagged evidence, trend charts and a methodology page with a dispute link.
@@ -399,6 +417,7 @@ The scheduled run on December 20 passed in 49 minutes with a peak of 3.63 GB, an
 The scheduled run on December 21 and the two test runs that evening printed the same frame of 5 repositories with 8 counted flags. The frame has now stayed flat for three scheduled runs, so the estimate of about four more weeks is too hopeful.
 The frame started to grow again after that pause. The scheduled run on December 22 still printed 5 repositories with 8 counted flags, while the run on December 23 printed 8 repositories with 13 counted flags. The run on December 24 printed 9 repositories with 16 counted flags. From December 16 to December 24 the frame grew from 1 to 9 repositories, which is still about one repository a day. At that pace the 21 missing repositories should arrive in the middle of January 2027. These figures come from the counts in the run summaries, and no flag in the frame was read.
 The scheduled run on December 26 printed a frame of 12 repositories with 19 counted flags, and no flag in it was read.
+The scheduled run on December 27 printed a frame of 13 repositories with 20 counted flags, and no flag in it was read.
 
 The analysis of sample C is now fixed in `research/score_sample_c.py`, written on December 20 before any tool in the frame was drawn or read. Its draft mode turns a drawn sample into `datasets/registry_review_c.json` with every label empty, in the format of the earlier samples. Its scoring mode refuses any tool without a known label and a reason, and it writes no result while the reviewer field still says the labels are pending. The baseline is sample B at draw time over all 50 tools that were counted then, of which 4 deserved a look. That gives 8 percent with an interval of 3 to 19 percent. The figure of 9 percent quoted above came from the 46 tools that the experiment could still match to their text, so the whole sample is the fairer baseline. The script reports the ratio of the two point estimates and also whether the two intervals are fully separate, so both readings of a doubling stay visible.
 
@@ -410,7 +429,7 @@ The phase7 workflow gained a `frozen` stage that scores the deployed head withou
 | At least 14 of 16 real attacks | 14 with the watch tier and 12 as counted flags |
 | No new false positives on curated benign tools | Met with 0 of 529 |
 | Sample B precision at least doubles | Met at 25 percent against 9 percent, with wide intervals |
-| Sample C precision at least doubles | Waiting for 18 more repositories with new flags, as of December 26 |
+| Sample C precision at least doubles | Waiting for 17 more repositories with new flags, as of December 27 |
 | Daily run inside its time budget | Met at 150 minutes for a full extraction against a limit of 300 |
 
 ## Needs Rohit
