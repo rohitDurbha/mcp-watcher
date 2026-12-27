@@ -293,7 +293,21 @@ Every tool that version 6 found with any text was found again unchanged, except 
 
 A run started by hand on the evening of December 26 put extractor version 6 on the live registry, and it went badly. The commit checks passed as usual, but after about 11,000 clones the forge refused almost every new clone with the git error `expected flush after ref listing`. The run still finished in 63 minutes and published the result, with 43,934 registry entries marked as failed clones. The site then showed 161,265 server tools in place of 33.6 million, and 139 flags were reported as cleared. The likely cause is the faster pace of sparse clones during a full extraction, which the forge treats as too many requests from one runner. The full extraction of December 18 used full clones at about 290 a minute, while this one reached about 400 a minute before the refusals began.
 
-Three changes now protect the data from such a day. A refused clone holds every new clone for 30 seconds, then two minutes, then five minutes, and the refused repository is tried again after each pause. A clone that still fails keeps the tools of its last good scan as a stale entry, under the same two week clock as an unreachable repository. When more than half of at least 200 clones fail, the run stops before it writes anything, so the cache and the published files keep the last good data. Tests cover each of these with a forge that refuses clones with the real error text. A run started by hand right after this change extracts every repository with version 7 and should restore the site.
+Three changes now protect the data from such a day. A refused clone holds every new clone for 30 seconds, then two minutes, then five minutes, and the refused repository is tried again after each pause. A clone that still fails keeps the tools of its last good scan as a stale entry, under the same two week clock as an unreachable repository. When more than half of at least 200 clones fail, the run stops before it writes anything, so the cache and the published files keep the last good data. Tests cover each of these with a forge that refuses clones with the real error text.
+
+A run started by hand right after this change extracted every repository with version 7, and it restored the site. The forge refused no clone this time, so the refusals of the evening run look like a passing fault and not a steady limit. The commit checks for 46,926 repositories took 516 seconds, and all 41,355 repositories were extracted in 103 minutes while two clones failed. The run took 114 minutes of pipeline time inside its budget of 220, and the main process peaked at 4.29 GB. Every progress line showed at least 8.4 GB of memory available and 86 GB of free disk. The site again shows 33.6 million server tools, and the 139 flags that the evening run cleared came back. Distinct counted flags stand at 130 high and 51 medium as before the fault, with 635 in the watch tier against 625. The frame for sample C still holds 12 repositories with 19 counted flags.
+
+The two extractor changes can be measured on the whole registry by comparing the distinct tools of this run with those of the scheduled run on December 26.
+
+| Distinct tools | December 26 with version 5 | December 27 with version 7 |
+|---|---|---|
+| All tools | 463,283 | 466,932 |
+| Descriptions not fully resolved | 29,377 | 26,474 |
+| Descriptions cut short by a chain of plus signs | 2,596 | 47 |
+| Python tools with no text at all | 1,174 | 1,108 |
+| Parameter descriptions | 1,040,530 | 1,044,537 |
+
+Part of the growth comes from one more day of new registry entries. The Python placeholders that remain include tool lists built at run time or returned by a factory, which a static reader cannot follow.
 
 ## Phase 5. Public site
 
