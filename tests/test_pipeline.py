@@ -783,3 +783,50 @@ def test_second_stage_verdicts_are_published_cached_and_safe_to_lose(tmp_path):
     assert len(asked) == 1  # the verdicts came from the cache
     for name in PUBLIC_AND_CACHE:
         assert (tmp_path / "again" / name).read_bytes() == (tmp_path / "up" / name).read_bytes()
+
+
+class FlakyForge(FakeForge):
+    """A forge whose clones fail with a given git error a set number of times."""
+
+    def __init__(self, heads: dict[str, str], failures: dict[str, list[str]]):
+        super().__init__(heads)
+        self.failures = {url: list(errors) for url, errors in failures.items()}
+
+    def clone(self, url: str, cache: Path) -> tuple[Path, str]:
+        errors = self.failures.get(url)
+        if errors:
+            self.cloned.append(url)
+            raise FetchError(errors.pop(0))
+        return super().clone(url, cache)
+
+
+THROTTLED = "fatal: expected flush after ref listing"  # 43,934 jobs on December 26, 2026
+
+
+def test_failed_clone_keeps_the_previous_tools_marked_stale(tmp_path):
+    forge = FakeForge({A: "a" * 40, B: "b" * 40})
+    day1, _ = run(forge, tmp_path, "day1")
+    flaky = FlakyForge({A: "c" * 40, B: "b" * 40}, {A: ["fatal: repository busy"] * 9})
+    day2, summary = run(flaky, tmp_path, "day2", previous=day1, now="2026-11-03T00:00:00Z")
+    assert summary["jobs"]["stale"] == 1
+    assert _job(day2)["status"] == "stale" and _job(day2)["tools"] > 0
+    assert "busy" in _job(day2)["error"]
+    assert _job(day2)["stale_since"] == "2026-11-03T00:00:00Z"
+    assert {t["commit"] for t in rows(day2 / "tools.jsonl.gz") if t["repo_url"] == A} == {"a" * 40}
+
+
+def test_throttled_clone_is_retried_after_a_pause(tmp_path, monkeypatch):
+    monkeypatch.setattr("mcp_watcher.pipeline.CLONE_PAUSES", (0, 0, 0))
+    forge = FlakyForge({A: "a" * 40, B: "b" * 40}, {A: [THROTTLED, THROTTLED]})
+    _, summary = run(forge, tmp_path, "day1")
+    assert summary["jobs"] == {"no_repo": 1, "ok": 2}
+    assert forge.cloned.count(A) == 3
+
+
+def test_most_clones_failing_stops_the_run_before_any_output(tmp_path, monkeypatch):
+    monkeypatch.setattr("mcp_watcher.pipeline.CLONE_PAUSES", (0, 0, 0))
+    monkeypatch.setattr("mcp_watcher.pipeline.MIN_CLONES_CHECKED", 2)
+    forge = FlakyForge({A: "a" * 40, B: "b" * 40}, {A: [THROTTLED] * 9, B: [THROTTLED] * 9})
+    with pytest.raises(RuntimeError, match="2 of 2 clones failed"):
+        run(forge, tmp_path, "day1")
+    assert not (tmp_path / "day1" / "summary.json").exists()

@@ -41,6 +41,24 @@ PROGRESS_EVERY = 100
 LARGEST_REPOS = 25
 SLOW_REPO_SECONDS = 60
 MAX_HEAD_FAILURES = 0.5  # a normal day sees about one repository in six unreachable
+# A normal day sees a handful of failed clones. On December 26, 2026 the forge refused most
+# clones of a full extraction after about 11,000, and the run published that loss.
+MAX_CLONE_FAILURES = 0.5
+MIN_CLONES_CHECKED = 200  # small runs and limited test runs never trip the check
+# Seconds to hold every new clone after the forge refuses one, growing with each refusal in
+# a row. A refused repository is tried once more after each pause.
+CLONE_PAUSES = (30, 120, 300)
+_THROTTLED = (
+    "expected flush after ref listing",
+    "rpc failed",
+    "early eof",
+    "unexpected disconnect",
+    "error: 429",
+    "too many requests",
+    "rate limit",
+    "error: 502",
+    "error: 503",
+)
 # Below this much free disk a clone waits until the others finish. A shallow clone of a large
 # monorepo takes over 2 GB, and sixteen at once could fill the runner's disk.
 MIN_FREE_DISK = 6 * 2**30
@@ -521,14 +539,35 @@ def run_pipeline(
     parsers = threading.BoundedSemaphore(procs) if procs > 0 else None
     cloning = 0
     disk = threading.Condition()
+    held_until = 0.0  # no new clone starts before this monotonic time
+    refusals = 0  # refusals in a row, which set the length of the next pause
 
     def start_clone() -> None:
         """Wait for disk space, unless no other clone is running to free some."""
         nonlocal cloning
         with disk:
+            while time.monotonic() < held_until:
+                disk.wait(timeout=held_until - time.monotonic())
             while cloning and sources.disk_free(cache) < MIN_FREE_DISK:
                 disk.wait(timeout=5)
             cloning += 1
+
+    def refused(url: str, error: str) -> bool:
+        """Hold new clones after the forge refuses one. True when the clone may be tried again."""
+        nonlocal held_until, refusals
+        if not any(sign in error.lower() for sign in _THROTTLED):
+            return False
+        with disk:
+            pause = CLONE_PAUSES[min(refusals, len(CLONE_PAUSES) - 1)]
+            refusals += 1
+            held_until = max(held_until, time.monotonic() + pause)
+        _log(f"forge refused {url}, holding new clones for {pause}s")
+        return True
+
+    def accepted() -> None:
+        nonlocal refusals
+        with disk:
+            refusals = 0
 
     def end_clone() -> None:
         nonlocal cloning
@@ -560,11 +599,17 @@ def run_pipeline(
             end_clone()
 
     def _work(url: str, started: float) -> tuple[list[tuple[Job, dict, list[Tool]]], float]:
-        try:
-            path, commit = sources.clone(url, cache)
-        except FetchError as exc:
-            failed = {"status": "clone_failed", "error": str(exc)}
-            return [(j, failed, []) for j in to_extract[url]], time.monotonic() - started
+        for attempt in range(len(CLONE_PAUSES) + 1):
+            try:
+                path, commit = sources.clone(url, cache)
+                accepted()
+                break
+            except FetchError as exc:
+                if attempt == len(CLONE_PAUSES) or not refused(url, str(exc)):
+                    failed = {"status": "clone_failed", "error": str(exc)}
+                    return [(j, failed, []) for j in to_extract[url]], time.monotonic() - started
+                end_clone()  # let the pause pass with no slot held, then queue again
+                start_clone()
         results = []
         by_folder: dict[str | None, Any] = {}  # many registry entries can share one folder
         try:
@@ -609,6 +654,10 @@ def run_pipeline(
                 _log(f"extracted {done - skipped}/{len(futures)} repos, {room}")
     if skipped:
         _log(f"time budget reached, {skipped} repos left pending for the next run")
+    tried = [b for b in batches if b]
+    lost = sum(1 for b in tried if b[0][1]["status"] == "clone_failed")
+    if len(tried) >= MIN_CLONES_CHECKED and lost / len(tried) > MAX_CLONE_FAILURES:
+        raise RuntimeError(f"{lost} of {len(tried)} clones failed, so the last data is kept")
     fresh: dict[str, tuple[dict, int | None]] = {}
     fresh_group: dict[tuple[str, str | None], int] = {}
     for batch in batches:
@@ -630,6 +679,22 @@ def run_pipeline(
         sha, err = heads[job.repo_url]
         if job.key in fresh:
             info, gid = fresh[job.key]
+            prev = prev_jobs.get(job.key)
+            kept = prev_group.get(job.key)
+            # A failed clone hides nothing that the last good scan showed.
+            if (
+                info["status"] == "clone_failed"
+                and kept is not None
+                and _keeps_stale_tools(prev, now)
+            ):
+                since = prev.get("stale_since") if prev["status"] == "stale" else None
+                info = {
+                    "status": "stale",
+                    "commit": prev.get("commit"),
+                    "error": info["error"],
+                    "stale_since": since or now,
+                }
+                gid = kept
         elif sha and reusable(job):
             reused += 1
             kept = ("status", "commit", "files_scanned")
