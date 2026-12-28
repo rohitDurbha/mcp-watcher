@@ -665,3 +665,27 @@ def test_rust_json_tools_and_tool_structs(rust_tools):
         ("bytecode", "Runtime bytecode as hex."),
         ("budget_ms", "Analysis budget in milliseconds, 1 to 10000."),
     ]
+
+
+def test_rust_files_do_not_use_up_the_file_limit_of_other_languages(tmp_path, monkeypatch):
+    # In paperclipai/paperclip the Rust files came first and pushed 32 TypeScript tools out.
+    monkeypatch.setattr("mcp_watcher.extract.MAX_FILES", 2)
+    for i in range(3):
+        (tmp_path / "a_crate").mkdir(exist_ok=True)
+        (tmp_path / "a_crate" / f"m{i}.rs").write_text("fn main() {}\n")
+    (tmp_path / "src").mkdir()
+    for i in range(3):
+        (tmp_path / "src" / f"t{i}.ts").write_text(
+            f"server.tool('tool_{i}', 'Tool number {i}.', {{}}, async () => ({{}}));\n"
+        )
+    result = extract_repo(tmp_path, repo_url="r", commit="c")
+    assert result.languages == {"rust": 2, "typescript": 2}
+    assert [t.name for t in result.tools] == ["tool_0", "tool_1"]
+
+
+def test_manifest_beside_partly_read_rust_code():
+    tools = extract_repo(FIXTURES / "rust_manifest", repo_url="r", commit="c").tools
+    assert [(t.path, t.name, t.pattern) for t in tools] == [
+        ("src/main.rs", "check_drawing", "rust.json"),
+        ("tools.json", "open_circuit", "json.manifest"),
+    ]

@@ -467,12 +467,22 @@ def _in_json(node: Any) -> bool:
     return name is not None and text(name).split("::")[-1] == "json"
 
 
+def _listed_under_other_key(tree: Any) -> bool:
+    """An object in a list under a key other than ``tools``, such as an event catalog."""
+    array = tree.parent
+    if array is None or array.type != "token_tree" or array.children[0].type != "[":
+        return False
+    colon = array.prev_sibling
+    key = colon.prev_sibling if colon is not None and colon.type == ":" else None
+    return key is not None and key.type == "string_literal" and _string(key) != "tools"
+
+
 def _from_json(tree: Any, scope: Scope) -> Found | None:
     pairs = _pairs(tree)
     if pairs is None or "name" not in pairs or "description" not in pairs:
         return None
     schema = next((pairs[k] for k in _SCHEMA_KEYS if k in pairs), None)
-    if schema is None or not _in_json(tree):
+    if schema is None or not _in_json(tree) or _listed_under_other_key(tree):
         return None
     name, name_ok = _tokens(pairs["name"], scope)
     if not name_ok or not name:

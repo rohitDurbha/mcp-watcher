@@ -1,0 +1,4 @@
+[
+  {"name": "check_drawing", "description": "Check a drawing for errors.", "inputSchema": {}},
+  {"name": "open_circuit", "description": "Open a circuit file.", "inputSchema": {}}
+]

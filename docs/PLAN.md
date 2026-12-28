@@ -344,6 +344,23 @@ Both versions read the same clones of real repositories on December 27, with the
 
 All 217 new Rust tools in the two registry samples have fully resolved descriptions, and they carry 637 parameter descriptions. In the five repositories with the most new tools, every rmcp attribute and every hand-written tool object outside test code was found once. That covers 55 tools in `nubo-db/dynoxide`, 53 in `ashfordeou/kshana`, 52 in `meta-taro/sshboard`, 21 in `joenayer/computer-use-mini` and 13 in `feedseawave/rust-pptx`. The only benchmark change is `elastic/mcp-server-elasticsearch`, which now shows its five tools with no finding at any level. Extraction of the first sample took 50 seconds against 42 seconds before, and the Rust crate `rexceltech/pvault` with 613 files took the most at 5.5 seconds. The extractor moved to version 9, which adds `tree-sitter-rust` 0.24.2 as a pinned dependency. The next scheduled run already had to extract every repository for version 8, so the Rust reader costs no extra full extraction.
 
+A run started by hand on the evening of December 27 put version 9 on the live registry, and it passed in 184 minutes of pipeline time. The commit checks for 47,356 repositories took 792 seconds, and all 41,765 repositories were extracted in 165 minutes with no failed clone and no refused clone. That is slower than the 103 minutes of the version 7 run on the night before, and the commit checks were slower by the same share. Run side by side on the same clones, the new extractor took 4 percent longer on the eight slowest repositories of that night and 19 percent longer on the sample with no tools. Most of the extra time therefore came from a slower runner or forge that evening, and the extraction still finished 55 minutes inside its budget. The main process peaked at 5.40 GB, up from 4.29 GB, and every progress line showed at least 12 GB of memory available and 84 GB of free disk.
+
+The registry entries with tools rose from 32,973 to 34,922, and 1,897 of the entries that had no tools in the scheduled run now have them. Distinct tools rose from 468,922 to 507,215, and distinct counted flags rose from 130 high and 52 medium to 168 high and 72 medium. The run reported 101 new flags and 2 cleared ones. Among the new counted flags, 81 sit in Python files of 23 repositories and 20 sit in Rust files of 8 repositories. These counts come from file names alone, because the frame for sample C must not be read before its draw.
+
+The same comparison showed two faults in version 9, and both are fixed in version 10. In 23 registry entries the published tool count fell, and 12 of those falls came from the new extractor. One was `paperclipai/paperclip`, where 73 Rust files used up part of the limit of 5,000 files and pushed 32 TypeScript tools out. Rust files now have a limit of their own, so the files that the older extractors read are exactly those of version 8. The other eleven lost the tools of a manifest, because a manifest counts only when the code declares nothing. A few tools that the new readers found in their code now hid every other tool in the manifest, which fell from 35 tools to 2 in `arwidcool/betterspice`. Tools from the dict and Rust readers no longer hide a manifest, and a manifest tool is left out only when the code declares the same name. Code from the older readers still hides a manifest as before. A Rust object inside a list under a key other than `tools`, such as an event catalog, is no longer read as a tool.
+
+| Same clones on December 28, 2026, version 7 against version 10 | Repositories | Tools before | Tools after | Tools lost or changed |
+|---|---|---|---|---|
+| Entries whose count fell in the version 9 run | 23 | 4,233 | 4,276 | 74 manifest copies of tools now read from code |
+| Slowest repositories of that run | 8 | 9,329 | 9,363 | 0 |
+| Entries with source files but no tools | 150 | 0 | 338 | 0 |
+| Entries with no supported source | 234 | 0 | 64 | 0 |
+| Random repositories with tools | 59 | 899 | 907 | 0 |
+| Benchmark and attack repositories | 44 | 2,865 | 2,878 | 0 |
+
+Each of the 74 tools that left a manifest is found again under the same name in the source code that declares it. The extractor moved to version 10, so the next scheduled run extracts every repository once more.
+
 ## Phase 5. Public site
 
 A static site on GitHub Pages offers search, a page per server with flagged evidence, trend charts and a methodology page with a dispute link.
@@ -435,6 +452,7 @@ The scheduled run on December 21 and the two test runs that evening printed the 
 The frame started to grow again after that pause. The scheduled run on December 22 still printed 5 repositories with 8 counted flags, while the run on December 23 printed 8 repositories with 13 counted flags. The run on December 24 printed 9 repositories with 16 counted flags. From December 16 to December 24 the frame grew from 1 to 9 repositories, which is still about one repository a day. At that pace the 21 missing repositories should arrive in the middle of January 2027. These figures come from the counts in the run summaries, and no flag in the frame was read.
 The scheduled run on December 26 printed a frame of 12 repositories with 19 counted flags, and no flag in it was read.
 The scheduled run on December 27 printed a frame of 13 repositories with 20 counted flags, and no flag in it was read.
+The hand run with extractor version 9 that evening printed a frame of 38 repositories with 58 counted flags, so the frame now holds more than the 30 repositories that the draw needs. Most of that growth comes from text that the new Python and Rust readers found, which joins the frame as the text of version 5 did. The draw waits for the two choices under Needs Rohit that the plan asks to settle first, and no flag in the frame was read.
 
 The analysis of sample C is now fixed in `research/score_sample_c.py`, written on December 20 before any tool in the frame was drawn or read. Its draft mode turns a drawn sample into `datasets/registry_review_c.json` with every label empty, in the format of the earlier samples. Its scoring mode refuses any tool without a known label and a reason, and it writes no result while the reviewer field still says the labels are pending. The baseline is sample B at draw time over all 50 tools that were counted then, of which 4 deserved a look. That gives 8 percent with an interval of 3 to 19 percent. The figure of 9 percent quoted above came from the 46 tools that the experiment could still match to their text, so the whole sample is the fairer baseline. The script reports the ratio of the two point estimates and also whether the two intervals are fully separate, so both readings of a doubling stay visible.
 
@@ -446,8 +464,8 @@ The phase7 workflow gained a `frozen` stage that scores the deployed head withou
 | At least 14 of 16 real attacks | 14 with the watch tier and 12 as counted flags |
 | No new false positives on curated benign tools | Met with 0 of 529 |
 | Sample B precision at least doubles | Met at 25 percent against 9 percent, with wide intervals |
-| Sample C precision at least doubles | Waiting for 17 more repositories with new flags, as of December 27 |
-| Daily run inside its time budget | Met at 150 minutes for a full extraction against a limit of 300 |
+| Sample C precision at least doubles | The frame holds 38 of the 30 repositories it needs, and the draw waits for two choices under Needs Rohit |
+| Daily run inside its time budget | Met at 184 minutes for a full extraction against a limit of 300, with 165 of the 220 minutes of extraction budget used |
 
 ## Needs Rohit
 
@@ -457,7 +475,7 @@ The phase7 workflow gained a `frozen` stage that scores the deployed head withou
 - The labels for the December development sample in `datasets/registry_review_dev.json` were drafted from the tool text and wait for confirmation. Only one of them is a concern, and it is a telemetry tool in the watch tier that reports on the conversation without asking.
 - The exit criterion asks that precision at least doubles on sample C, and two readings are possible. The point estimate could double against the 8 percent of sample B at draw time, or the two 95 percent intervals could stop overlapping. With 30 to 50 tools only the first reading is likely to be met, and the scoring script reports both. Choosing the reading before the draw keeps the result honest.
 - The labels for samples A and B were drafted from the tool text and evidence, and they still wait for confirmation.
-- Sample C held 9 of the 30 repositories it needs on December 24, after a pause from December 19 to December 22. At about one repository a day the draw is three weeks away, and another pause would push it later. The frame could also take new flags from repositories that an earlier review read, as long as that tool itself was never read. Such a change would be decided after seeing only the frame size and never a flag, but it would still alter rules that were fixed in advance. The owner can keep the wait or approve the wider frame before any draw.
+- The frame for sample C reached 38 repositories on December 27, so the wider frame is no longer needed and the draw can run. Two choices above should come first, because the plan asks for them before the draw. One is the reading of a doubling for sample C, and the other is whether hidden characters and hidden comments may count without the second stage. Once both are settled, `research/draw_sample_c.py` can draw the sample and the labels can be drafted for confirmation.
 
 ## Project name
 

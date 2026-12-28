@@ -32,6 +32,9 @@ MAX_FILE_BYTES = 512_000
 MAX_FILES = 5_000
 
 _LANGS = (python, typescript, golang, rust)
+# These readers see only some of the shapes that their language allows, so a manifest
+# beside such code often lists tools that they miss.
+_PARTIAL_PATTERNS = {"python.dict", "rust.rmcp.tool", "rust.json", "rust.Tool"}
 # Every file that an extractor can read matches one of these, so a clone needs nothing else.
 CHECKOUT_PATTERNS = (
     *(f"*{suffix}" for lang in _LANGS for suffix in lang.SUFFIXES),
@@ -46,15 +49,21 @@ def _language(path: Path) -> Any | None:
     return next((lang for lang in _LANGS if name.endswith(lang.SUFFIXES)), None)
 
 
+def _budget(lang: Any) -> str:
+    # Rust has its own file limit, so a large crate never pushes out the files that the
+    # older extractors read in a repository that mixes languages.
+    return "rust" if lang is rust else "shared"
+
+
 def iter_source_files(root: Path) -> Iterator[tuple[Path, Any]]:
     """Yield (path, language module) in a stable order, skipping vendored and test code."""
-    count = 0
+    counts = dict.fromkeys(map(_budget, _LANGS), 0)
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS and not d.startswith("."))
         for filename in sorted(filenames):
             path = Path(dirpath) / filename
             lang = _language(path)
-            if lang is None or path.is_symlink():
+            if lang is None or counts[_budget(lang)] >= MAX_FILES or path.is_symlink():
                 continue
             try:
                 if path.stat().st_size > MAX_FILE_BYTES:
@@ -62,8 +71,8 @@ def iter_source_files(root: Path) -> Iterator[tuple[Path, Any]]:
             except OSError:
                 continue
             yield path, lang
-            count += 1
-            if count >= MAX_FILES:
+            counts[_budget(lang)] += 1
+            if all(n >= MAX_FILES for n in counts.values()):
                 return
 
 
@@ -145,14 +154,18 @@ def extract_repo(
         rel = path.relative_to(repo_root).as_posix()
         tree = _parse(lang, path, source)
         tools.extend(make(f, rel, lang.LANGUAGE) for f in lang.extract(tree, scope))
-    if not tools:
+    if all(t.pattern in _PARTIAL_PATTERNS for t in tools):
         # A tools.json manifest only counts when the code declares nothing, because servers
-        # that declare tools in code often ship a generated copy of the same list.
+        # that declare tools in code often ship a generated copy of the same list. Tools from
+        # the partial readers do not count here, and a manifest tool with a name that the
+        # code already declares is left out.
+        known = {t.name for t in tools}
         for path in manifest.iter_manifests(scan_root, SKIP_DIRS, MAX_FILE_BYTES):
             try:
                 found = manifest.extract(path.read_bytes())
             except OSError:
                 continue
+            found = [f for f in found if f.name not in known]
             if not found:
                 continue
             result.files_scanned += 1
