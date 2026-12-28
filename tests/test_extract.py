@@ -675,6 +675,20 @@ def test_ts_server_tool_with_a_handler_factory():
     ]
 
 
+def test_python_tool_decorator_returned_by_a_call_on_the_server():
+    tools = extract_repo(FIXTURES / "python8", repo_url="r", commit="c").tools
+    assert described(tools) == [
+        (
+            "bound_server.py",
+            16,
+            "post_task",
+            "Post a task that someone else can claim and perform.",
+            True,
+        )
+    ]
+    assert tools[0].pattern == "python.bound"
+
+
 def test_ts_tool_objects_with_a_schema_beside_their_handler():
     tools = extract_repo(FIXTURES / "ts7", repo_url="r", commit="c").tools
     assert described(tools) == [

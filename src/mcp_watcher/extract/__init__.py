@@ -39,6 +39,7 @@ _PARTIAL_PATTERNS = {
     "python.json",
     "python.table",
     "python.collected",
+    "python.bound",
     "rust.rmcp.tool",
     "rust.json",
     "rust.Tool",

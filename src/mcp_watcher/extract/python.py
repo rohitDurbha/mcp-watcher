@@ -639,6 +639,32 @@ def _collecting_factory(
     return definition if _collects(definition, home) else None
 
 
+_SERVER_CLASSES = {"FastMCP", "MCPServer", "McpServer", "Server"}
+
+
+def _bound_to_server(dec: ast.expr, scope: Scope) -> bool:
+    """``tool = register_tools(mcp, ...)`` used as ``@tool``, where ``mcp`` is the server.
+
+    A library builds the decorator, so its body cannot be read. The call must receive the
+    server instance and the decorator name must mention a tool.
+    """
+    if not isinstance(dec, ast.Name) or "tool" not in dec.id.lower():
+        return False
+    hit = scope.lookup(dec.id)
+    if hit is None or not isinstance(hit[0], ast.Call):
+        return False
+    call, home = hit
+    for arg in call.args:
+        server = home.lookup(arg.id) if isinstance(arg, ast.Name) else None
+        if (
+            server is not None
+            and isinstance(server[0], ast.Call)
+            and _called(server[0].func) in _SERVER_CLASSES
+        ):
+            return True
+    return False
+
+
 def extract(module: ast.Module, scope: Scope) -> list[Found]:
     found: list[Found] = []
     defs: dict[str, list[ast.FunctionDef | ast.AsyncFunctionDef]] = {}
@@ -729,6 +755,8 @@ def extract(module: ast.Module, scope: Scope) -> list[Found]:
             found.append(
                 _from_function(node, node.name, None, dec.lineno, "python.collected", scope)
             )
+        elif _bound_to_server(dec, scope):
+            found.append(_from_function(node, node.name, None, dec.lineno, "python.bound", scope))
     if registrations:  # most files register with decorators, so the parent map is rarely built
         parents = {id(c): n for n in ast.walk(module) for c in ast.iter_child_nodes(n)}
         for node in registrations:

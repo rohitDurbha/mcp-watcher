@@ -29,7 +29,7 @@ Patterns covered at launch
 | Python | annotation aliases such as `RepoPath = Annotated[str, Field(description=...)]`, `Annotated[str, "text"]`, schema constants, and pydantic models used as a parameter type or through `Model.model_json_schema()` |
 | Python | `for fn, hints in TABLE: mcp.add_tool(fn, ...)` over a literal table or a constant, and a project decorator that registers its function or a `functools.wraps` wrapper |
 | Python | dict literals with `name`, `description` and `inputSchema` or `input_schema`, as hand-written `tools/list` handlers return them |
-| Python | `json.loads` of a known string that holds a list of tool definitions, tool dicts built in a comprehension over a literal table of tuples, and a project `tool` decorator that collects functions into a list |
+| Python | `json.loads` of a known string that holds a list of tool definitions, tool dicts built in a comprehension over a literal table of tuples, a project `tool` decorator that collects functions into a list, and a `tool` decorator returned by a call that receives the server |
 | Go | `mcp.NewTool(...)` with `mcp.WithDescription(...)`, `&mcp.Tool{Name: ..., Description: ...}` with schema parameter descriptions |
 | Go | `MustTool(name, description, ...)` helpers and `t("KEY", "default")` translation helpers |
 | Rust | rmcp `#[tool(description = ...)]` methods with their name, doc comments and the fields of their `Parameters<T>` struct, and older `#[tool(param)]` arguments |
@@ -384,6 +384,8 @@ The same registry sample held `qase-tms/qase-mcp-server`, whose 59 tools are obj
 | Benchmark and attack repositories | 44 | 2,878 | 2,880 | 1 | 0 |
 
 Every tool that `qase-tms/qase-mcp-server` registers with a literal name in its source code is now found, and its 59 tools carry 451 parameter descriptions. The two new benchmark tools belong to the docs agent of `getsentry/sentry-mcp`, which hands them to a model as tools. None of the 59 new registry tools raised a finding at any level. The full evaluation kept every recall and false positive count, and the model card records it. Both changes ship together in version 11, so they cost the registry one full extraction.
+
+The 17 repositories of `lonniev` share one more shape. A library call such as `register_standard_tools(mcp, ...)` receives the server and returns the decorator, so the body of that decorator is never in the repository. A bare decorator now counts as a tool decorator when its name mentions a tool and it comes from a call that receives the server instance. The extractor finds all 68 tools of `lonniev/taskbooth-mcp`, all 35 of `lonniev/taxsort-mcp`, all 22 of `lonniev/optionality-mcp` and all 5 of `lonniev/fielddata-mcp`. None of the three comparison sets above changed, and none of the new tools raised a finding at any level.
 
 ## Phase 5. Public site
 
