@@ -501,12 +501,52 @@ def _from_call(node: Any, scope: Scope) -> Found | None:
     return Found(line, "ts.server.tool", name, *desc, params)
 
 
+_HANDLER_KEYS = ("handler", "execute")
+
+
+def _has_handler(obj: Any) -> bool:
+    """A ``handler`` or ``execute`` property, written as a pair, a shorthand or a method."""
+    for child in obj.named_children:
+        if child.type == "pair":
+            key = child.child_by_field_name("key")
+        elif child.type == "method_definition":
+            key = child.child_by_field_name("name")
+        else:
+            key = child if child.type == "shorthand_property_identifier" else None
+        if key is not None and text(key) in _HANDLER_KEYS:
+            return True
+    return False
+
+
+def _handler_schema(obj: Any, scope: Scope) -> Any:
+    """``{ name, description, schema, handler }``, where a zod schema sits beside its handler.
+
+    A bare ``schema`` key is common in data and form definitions, so it counts only next
+    to a handler that runs the tool.
+    """
+    if not _has_handler(obj):
+        return None
+    found = _pair(obj, "schema", scope)
+    if found is not None:
+        return found
+    return next(
+        (
+            c
+            for c in obj.named_children
+            if c.type == "shorthand_property_identifier" and text(c) == "schema"
+        ),
+        None,
+    )
+
+
 def _from_object(node: Any, scope: Scope) -> Found | None:
     desc_node = _pair(node, "description", scope)
     if desc_node is None:
         return None
     schema = next((v for k in _SCHEMA_KEYS if (v := _pair(node, k, scope)) is not None), None)
     name_node = _pair(node, "name", scope)
+    if schema is None and name_node is not None:
+        schema = _handler_schema(node, scope)
     if name_node is None:
         # A map of tools keyed by name, e.g. { list_tables: { description, parameters } }
         parent = node.parent

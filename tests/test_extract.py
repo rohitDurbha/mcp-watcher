@@ -675,6 +675,32 @@ def test_ts_server_tool_with_a_handler_factory():
     ]
 
 
+def test_ts_tool_objects_with_a_schema_beside_their_handler():
+    tools = extract_repo(FIXTURES / "ts7", repo_url="r", commit="c").tools
+    assert described(tools) == [
+        (
+            "registry.ts",
+            15,
+            "search_law",
+            "Search laws by name and return their identifiers.",
+            True,
+        ),
+        (
+            "registry.ts",
+            23,
+            "qase_ci_report",
+            "Report a whole CI run in one call and complete it.",
+            True,
+        ),
+        ("registry.ts", 31, "lookup_case", "Look up one test case by its identifier.", True),
+    ]
+    by_name = {t.name: t for t in tools}
+    assert {t.pattern for t in tools} == {"ts.object"}
+    assert params_of(by_name["search_law"]) == [("query", "Law name or keyword to search for.")]
+    assert params_of(by_name["qase_ci_report"]) == [("project", "Project code, for example DEMO.")]
+    assert params_of(by_name["lookup_case"]) == [("id", "Case identifier.")]
+
+
 @pytest.fixture(scope="module")
 def rust_tools():
     return extract_repo(FIXTURES / "rust", repo_url="r", commit="c").tools

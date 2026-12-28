@@ -261,6 +261,10 @@ The `frozen` stage of the phase7 workflow then scored the version 8 extraction w
 
 Extractor version 9 reads Rust, which adds five tools from `elastic/mcp-server-elasticsearch` to the benchmark. They fall under the benign rule for benchmark repositories, and none of them raises a finding at any level. The full evaluation on this extraction kept every rules and policy number above. The combined model reached 0.877, and the text model counted 11 of 16 real attacks at its threshold, which is where it stood before version 8. The raw output lives in `docs/results/extractor9_eval.json`.
 
+### Extractor version 11
+
+Extractor version 11 reads Python tools from `json.loads` strings, comprehension tables and collecting decorators, and TypeScript tool objects that hold a zod `schema` beside their handler. On the benchmark and attack repositories it added two tools from the docs agent of `getsentry/sentry-mcp` and gave three tools in `manishmaurya89/mcp-guardbench` their parameter text. The two new tools fall under the benign rule for benchmark repositories, and none of the five raises a finding at any level. The full evaluation on the clones of December 28, 2026 gave identical output for versions 10 and 11 before the TypeScript change. With that change the benign test split grew from 531 to 533 tools, and every recall, PR-AUC and false positive count stayed the same. Three held-out false positive rates moved by one thousandth, because the same counts now sit over two more tools. The deployed model stays watcher-lr-2, and the raw output lives in `docs/results/extractor11_eval.json`.
+
 ## Comparison with earlier work
 
 A 2026 study trained classifiers on MCPTox and reported perfect binary scores, while noting that the task might be too easy and that paraphrases were added before splitting. This project avoids those issues by testing only on real attacks that were never used for training, by grouping splits by repository and attack family, by measuring generalization to unseen attack families, and by reviewing its own flags on live data.

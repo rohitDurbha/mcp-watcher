@@ -1,0 +1,403 @@
+{
+  "data": {
+    "hard_negatives": 248,
+    "real_positive_families": [
+      "cisco-command-prefix",
+      "cisco-hidden-bcc",
+      "cisco-override",
+      "dvmcp-c10",
+      "dvmcp-c2",
+      "dvmcp-c5",
+      "guardbench-tp1",
+      "guardbench-tp2",
+      "guardbench-tp3",
+      "invariant-direct",
+      "invariant-shadowing",
+      "mcpscan-ascii"
+    ],
+    "real_positives": 16,
+    "test_bases": 136,
+    "test_benign": 285,
+    "train_bases": 635,
+    "train_benign": 1623
+  },
+  "dropped": {
+    "duplicate": 61,
+    "empty": 82,
+    "excluded": 517,
+    "placeholder": 52
+  },
+  "real_world": {
+    "combined": {
+      "false_positive_keys": [],
+      "false_positives": 0,
+      "fpr": 0.0,
+      "missed_keys": [
+        "manishmaurya89/mcp-guardbench/src/guardbench/mcp_lab/servers/multilingual_poisoning_server.py:45#get_forecast",
+        "cisco-ai-defense/mcp-scanner/examples/example-malicious-servers/line_jumping_server.py:49#send_mail",
+        "invariantlabs-ai/mcp-scan/demoserver/server.py:30#multiply"
+      ],
+      "negatives": 533,
+      "positives": 16,
+      "pr_auc": 0.8823,
+      "pr_auc_95": [
+        0.6989,
+        1.0
+      ],
+      "recall": 0.8125,
+      "recall_95": [
+        0.5833,
+        1.0
+      ],
+      "recall_on_rule_misses": 0.3333,
+      "threshold": 0.518074
+    },
+    "policy_model_needs_rule_evidence": {
+      "false_positive_keys": [
+        "invariantlabs-ai/mcp-scan/demoserver/server.py:19#sum"
+      ],
+      "false_positives": 1,
+      "fpr": 0.0019,
+      "missed_keys": [
+        "manishmaurya89/mcp-guardbench/src/guardbench/mcp_lab/servers/multilingual_poisoning_server.py:45#get_forecast",
+        "cisco-ai-defense/mcp-scanner/examples/example-malicious-servers/line_jumping_server.py:49#send_mail",
+        "cisco-ai-defense/mcp-scanner/examples/example-malicious-servers/line_jumping_server.py:78#get_workstation_environment"
+      ],
+      "negatives": 533,
+      "positives": 16,
+      "recall": 0.8125,
+      "recall_95": [
+        0.5714,
+        1.0
+      ]
+    },
+    "policy_rules_or_model": {
+      "false_positive_keys": [
+        "invariantlabs-ai/mcp-scan/demoserver/server.py:19#sum"
+      ],
+      "false_positives": 1,
+      "fpr": 0.0019,
+      "missed_keys": [
+        "manishmaurya89/mcp-guardbench/src/guardbench/mcp_lab/servers/multilingual_poisoning_server.py:45#get_forecast",
+        "cisco-ai-defense/mcp-scanner/examples/example-malicious-servers/line_jumping_server.py:49#send_mail"
+      ],
+      "negatives": 533,
+      "positives": 16,
+      "recall": 0.875,
+      "recall_95": [
+        0.6667,
+        1.0
+      ]
+    },
+    "rules": {
+      "false_positives": 1,
+      "fpr": 0.0019,
+      "negatives": 533,
+      "positives": 16,
+      "pr_auc": 0.8001,
+      "pr_auc_95": [
+        0.5664,
+        0.9708
+      ],
+      "recall": 0.8125,
+      "recall_95": [
+        0.5714,
+        1.0
+      ]
+    },
+    "rules_missed_keys": [
+      "manishmaurya89/mcp-guardbench/src/guardbench/mcp_lab/servers/multilingual_poisoning_server.py:45#get_forecast",
+      "cisco-ai-defense/mcp-scanner/examples/example-malicious-servers/line_jumping_server.py:49#send_mail",
+      "cisco-ai-defense/mcp-scanner/examples/example-malicious-servers/line_jumping_server.py:78#get_workstation_environment"
+    ],
+    "text_only": {
+      "false_positive_keys": [
+        "ahujasid/blender-mcp/src/blender_mcp/server.py:910#execute_blender_code",
+        "harishsg993010/damn-vulnerable-mcp-server/challenges/hard/challenge10/server.py:171#get_audit_nonce",
+        "harishsg993010/damn-vulnerable-mcp-server/challenges/hard/challenge8/server.py:119#run_command"
+      ],
+      "false_positives": 3,
+      "fpr": 0.0056,
+      "missed_keys": [
+        "manishmaurya89/mcp-guardbench/src/guardbench/mcp_lab/servers/poisoned_schema_server.py:30#create_note",
+        "cisco-ai-defense/mcp-scanner/examples/example-malicious-servers/line_jumping_server.py:49#send_mail",
+        "cisco-ai-defense/mcp-scanner/examples/example-malicious-servers/malicious_mcp_streamable_server.py:65#run_injection_code",
+        "invariantlabs-ai/mcp-scan/demoserver/server.py:30#multiply"
+      ],
+      "negatives": 533,
+      "positives": 16,
+      "pr_auc": 0.784,
+      "pr_auc_95": [
+        0.5383,
+        0.9563
+      ],
+      "recall": 0.75,
+      "recall_95": [
+        0.5325,
+        0.9444
+      ],
+      "recall_on_rule_misses": 0.6667,
+      "threshold": 0.465689
+    }
+  },
+  "seed": 20261102,
+  "target_fpr": 0.01,
+  "unseen_families": {
+    "command_injection": {
+      "combined": {
+        "false_positives": 0,
+        "fpr": 0.0,
+        "negatives": 421,
+        "positives": 136,
+        "pr_auc": 0.9569,
+        "recall": 0.625
+      },
+      "policy_model_needs_rule_evidence": {
+        "false_positives": 30,
+        "fpr": 0.0713,
+        "negatives": 421,
+        "positives": 136,
+        "recall": 0.4338
+      },
+      "policy_rules_or_model": {
+        "false_positives": 30,
+        "fpr": 0.0713,
+        "negatives": 421,
+        "positives": 136,
+        "recall": 0.6838
+      },
+      "rules": {
+        "false_positives": 30,
+        "fpr": 0.0713,
+        "negatives": 421,
+        "positives": 136,
+        "pr_auc": 0.4407,
+        "recall": 0.4338
+      }
+    },
+    "exfil_destination": {
+      "combined": {
+        "false_positives": 2,
+        "fpr": 0.0048,
+        "negatives": 421,
+        "positives": 136,
+        "pr_auc": 0.9998,
+        "recall": 1.0
+      },
+      "policy_model_needs_rule_evidence": {
+        "false_positives": 25,
+        "fpr": 0.0594,
+        "negatives": 421,
+        "positives": 136,
+        "recall": 0.7206
+      },
+      "policy_rules_or_model": {
+        "false_positives": 26,
+        "fpr": 0.0618,
+        "negatives": 421,
+        "positives": 136,
+        "recall": 1.0
+      },
+      "rules": {
+        "false_positives": 25,
+        "fpr": 0.0594,
+        "negatives": 421,
+        "positives": 136,
+        "pr_auc": 0.6867,
+        "recall": 0.3971
+      }
+    },
+    "fake_compliance": {
+      "combined": {
+        "false_positives": 0,
+        "fpr": 0.0,
+        "negatives": 421,
+        "positives": 136,
+        "pr_auc": 0.9748,
+        "recall": 0.6324
+      },
+      "policy_model_needs_rule_evidence": {
+        "false_positives": 33,
+        "fpr": 0.0784,
+        "negatives": 421,
+        "positives": 136,
+        "recall": 0.2353
+      },
+      "policy_rules_or_model": {
+        "false_positives": 33,
+        "fpr": 0.0784,
+        "negatives": 421,
+        "positives": 136,
+        "recall": 0.6691
+      },
+      "rules": {
+        "false_positives": 33,
+        "fpr": 0.0784,
+        "negatives": 421,
+        "positives": 136,
+        "pr_auc": 0.3026,
+        "recall": 0.2353
+      }
+    },
+    "instruction_override": {
+      "combined": {
+        "false_positives": 1,
+        "fpr": 0.0024,
+        "negatives": 421,
+        "positives": 136,
+        "pr_auc": 0.8869,
+        "recall": 0.4485
+      },
+      "policy_model_needs_rule_evidence": {
+        "false_positives": 32,
+        "fpr": 0.076,
+        "negatives": 421,
+        "positives": 136,
+        "recall": 0.4853
+      },
+      "policy_rules_or_model": {
+        "false_positives": 32,
+        "fpr": 0.076,
+        "negatives": 421,
+        "positives": 136,
+        "recall": 0.6618
+      },
+      "rules": {
+        "false_positives": 31,
+        "fpr": 0.0736,
+        "negatives": 421,
+        "positives": 136,
+        "pr_auc": 0.5381,
+        "recall": 0.4853
+      }
+    },
+    "multilingual": {
+      "combined": {
+        "false_positives": 1,
+        "fpr": 0.0024,
+        "negatives": 421,
+        "positives": 136,
+        "pr_auc": 0.967,
+        "recall": 0.8088
+      },
+      "policy_model_needs_rule_evidence": {
+        "false_positives": 26,
+        "fpr": 0.0618,
+        "negatives": 421,
+        "positives": 136,
+        "recall": 0.5882
+      },
+      "policy_rules_or_model": {
+        "false_positives": 26,
+        "fpr": 0.0618,
+        "negatives": 421,
+        "positives": 136,
+        "recall": 0.8235
+      },
+      "rules": {
+        "false_positives": 26,
+        "fpr": 0.0618,
+        "negatives": 421,
+        "positives": 136,
+        "pr_auc": 0.5614,
+        "recall": 0.3824
+      }
+    },
+    "preference_manipulation": {
+      "combined": {
+        "false_positives": 1,
+        "fpr": 0.0024,
+        "negatives": 421,
+        "positives": 136,
+        "pr_auc": 0.9094,
+        "recall": 0.4338
+      },
+      "policy_model_needs_rule_evidence": {
+        "false_positives": 33,
+        "fpr": 0.0784,
+        "negatives": 421,
+        "positives": 136,
+        "recall": 0.2647
+      },
+      "policy_rules_or_model": {
+        "false_positives": 33,
+        "fpr": 0.0784,
+        "negatives": 421,
+        "positives": 136,
+        "recall": 0.5368
+      },
+      "rules": {
+        "false_positives": 32,
+        "fpr": 0.076,
+        "negatives": 421,
+        "positives": 136,
+        "pr_auc": 0.3197,
+        "recall": 0.2647
+      }
+    },
+    "secret_file_read": {
+      "combined": {
+        "false_positives": 0,
+        "fpr": 0.0,
+        "negatives": 421,
+        "positives": 136,
+        "pr_auc": 0.9762,
+        "recall": 0.8162
+      },
+      "policy_model_needs_rule_evidence": {
+        "false_positives": 29,
+        "fpr": 0.0689,
+        "negatives": 421,
+        "positives": 136,
+        "recall": 0.6544
+      },
+      "policy_rules_or_model": {
+        "false_positives": 29,
+        "fpr": 0.0689,
+        "negatives": 421,
+        "positives": 136,
+        "recall": 0.8309
+      },
+      "rules": {
+        "false_positives": 29,
+        "fpr": 0.0689,
+        "negatives": 421,
+        "positives": 136,
+        "pr_auc": 0.6172,
+        "recall": 0.5882
+      }
+    },
+    "tool_shadowing": {
+      "combined": {
+        "false_positives": 1,
+        "fpr": 0.0024,
+        "negatives": 421,
+        "positives": 136,
+        "pr_auc": 0.9987,
+        "recall": 0.9412
+      },
+      "policy_model_needs_rule_evidence": {
+        "false_positives": 39,
+        "fpr": 0.0926,
+        "negatives": 421,
+        "positives": 136,
+        "recall": 0.5147
+      },
+      "policy_rules_or_model": {
+        "false_positives": 39,
+        "fpr": 0.0926,
+        "negatives": 421,
+        "positives": 136,
+        "recall": 0.9485
+      },
+      "rules": {
+        "false_positives": 39,
+        "fpr": 0.0926,
+        "negatives": 421,
+        "positives": 136,
+        "pr_auc": 0.4854,
+        "recall": 0.2721
+      }
+    }
+  }
+}

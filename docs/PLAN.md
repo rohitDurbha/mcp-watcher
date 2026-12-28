@@ -21,6 +21,7 @@ Patterns covered at launch
 | TypeScript and JavaScript | tool maps keyed by name, `paramsSchema` objects, classes ending in `Tool` with `toolName` and `description` fields |
 | TypeScript and JavaScript | `server.registerTool(name, config, ...)` where `name` and `config` are module constants, as in the reference everything server |
 | TypeScript and JavaScript | `tool('name', { description, input })` from the mcp-ts-core framework |
+| TypeScript and JavaScript | tool objects with `name`, `description` and a zod `schema` beside a `handler` or `execute` property |
 | TypeScript and JavaScript | `server.tool(name, description, schema, ..., wrapTool('name'))` where a factory call builds the handler |
 | TypeScript and JavaScript | schemas and descriptions held in constants, also inside the registering function or when imported, spread into a shape, read through `import * as schemas`, `Schema.shape` or `Schema.shape.field`, or passed to a converter such as `zodToJsonSchema(Schema)` |
 | JSON | `tools.json` manifests listing `name`, `description` and `inputSchema`, read only when the source declares no tools |
@@ -373,6 +374,16 @@ The Python extractor now reads all three shapes. A `json.loads` call counts only
 | Benchmark and attack repositories | 44 | 2,878 | 2,878 | 0 | 3 that gained parameter text |
 
 All 100 new tools in the registry sample have fully resolved descriptions, and they carry 208 parameter descriptions. Scored with the rules and the classifier, they raised no finding at any level, and neither did the 101 new tools in the two survey samples. The full evaluation gave identical output on both benchmark extractions, so the model card numbers and the deployed model stay as they are. Each pair of runs over the same clones took between 23 and 25 seconds with both versions. The JSON and table shapes were found in one owner each, but each of those owners publishes more than fifty servers with the same code. The extractor moved to version 11, so the scheduled run after this change extracts every repository again.
+
+The same registry sample held `qase-tms/qase-mcp-server`, whose 59 tools are objects passed to `toolRegistry.register` with a zod `schema` and a `handler`. The TypeScript extractor read tool objects only beside `inputSchema`, `parameters` or `paramsSchema`, or inside a `tools` array. An object with a name, a description and a `schema` now counts as a tool when it also has a `handler` or `execute` property. A bare `schema` key is common in data and form definitions, so it never counts on its own. The 40 repository survey shows the same shape in `chrisryugj/korean-law-mcp`, whose 110 tools sit in one typed array.
+
+| Same clones on December 28, 2026, with and without the TypeScript change | Repositories | Tools before | Tools after | Repositories that gained tools | Tools lost or changed |
+|---|---|---|---|---|---|
+| Entries with source files but no tools, fresh seed | 150 | 100 | 159 | 1 | 0 |
+| Random repositories with tools, fresh seed | 60 | 716 | 716 | 0 | 0 |
+| Benchmark and attack repositories | 44 | 2,878 | 2,880 | 1 | 0 |
+
+Every tool that `qase-tms/qase-mcp-server` registers with a literal name in its source code is now found, and its 59 tools carry 451 parameter descriptions. The two new benchmark tools belong to the docs agent of `getsentry/sentry-mcp`, which hands them to a model as tools. None of the 59 new registry tools raised a finding at any level. The full evaluation kept every recall and false positive count, and the model card records it. Both changes ship together in version 11, so they cost the registry one full extraction.
 
 ## Phase 5. Public site
 
