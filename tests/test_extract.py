@@ -560,6 +560,95 @@ def test_python_dict_literal_tools():
     ]
 
 
+@pytest.fixture(scope="module")
+def py_tables():
+    return extract_repo(FIXTURES / "python7", repo_url="r", commit="c").tools
+
+
+def params_of(tool):
+    return [(p.name, p.text) for p in tool.params]
+
+
+def test_python_tools_parsed_from_a_json_string(py_tables):
+    tools = [t for t in py_tables if t.path == "json_server.py"]
+    assert described(tools) == [
+        ("json_server.py", 8, "export_csv_diff", "Diff two record snapshots by key field.", True),
+        (
+            "json_server.py",
+            8,
+            "fetch_ofac_sanctions",
+            "Normalize and deduplicate sanctions records.",
+            True,
+        ),
+        ("json_server.py", 14, "lookup_entity", "Look up one entity by its identifier.", True),
+    ]
+    assert {t.pattern for t in tools} == {"python.json"}
+    by_name = {t.name: t for t in tools}
+    assert params_of(by_name["fetch_ofac_sanctions"]) == [
+        ("key_field", "Field that identifies a record.")
+    ]
+
+
+def test_python_tools_built_from_a_table_of_tuples(py_tables):
+    tools = [t for t in py_tables if t.path == "table_server.py"]
+    assert described(tools) == [
+        (
+            "table_server.py",
+            17,
+            "clientdiary_guide",
+            "How to work in ClientDiary (client notes). Call this first.",
+            True,
+        ),
+        (
+            "table_server.py",
+            19,
+            "clientdiary_open",
+            "Open a ClientDiary page (default https://example.com/app).",
+            True,
+        ),
+        (
+            "table_server.py",
+            21,
+            "clientdiary_close",
+            "{'Close the %s session.' % UNKNOWN_NAME}",
+            False,
+        ),
+        ("table_server.py", 22, "clientdiary_wide", "{'%9999999s' % NAME}", False),
+    ]
+    assert {t.pattern for t in tools} == {"python.table"}
+    by_name = {t.name: t for t in tools}
+    assert params_of(by_name["clientdiary_guide"]) == [
+        ("task", "What you want done in ClientDiary.")
+    ]
+    assert params_of(by_name["clientdiary_open"]) == [
+        ("url", "Page to open. Default: https://example.com/app")
+    ]
+
+
+def test_python_tools_collected_by_a_project_decorator_factory(py_tables):
+    tools = [t for t in py_tables if t.path.startswith("src/")]
+    assert described(tools) == [
+        (
+            "src/bale_like/inbox.py",
+            10,
+            "bot_get_new_messages",
+            "Get messages people sent the bot since the last check, oldest first.",
+            True,
+        ),
+        (
+            "src/bale_like/inbox.py",
+            16,
+            "bot_send_message",
+            "Send a text message to a chat.",
+            True,
+        ),
+    ]
+    assert {t.pattern for t in tools} == {"python.collected"}
+    by_name = {t.name: t for t in tools}
+    assert params_of(by_name["bot_get_new_messages"]) == [("limit", "Max messages.")]
+    assert params_of(by_name["bot_send_message"]) == [("chat_id", "Chat to write to.")]
+
+
 def test_ts_server_tool_with_a_handler_factory():
     tools = extract_repo(FIXTURES / "ts6", repo_url="r", commit="c").tools
     assert described(tools) == [

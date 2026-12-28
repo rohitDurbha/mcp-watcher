@@ -28,6 +28,7 @@ Patterns covered at launch
 | Python | annotation aliases such as `RepoPath = Annotated[str, Field(description=...)]`, `Annotated[str, "text"]`, schema constants, and pydantic models used as a parameter type or through `Model.model_json_schema()` |
 | Python | `for fn, hints in TABLE: mcp.add_tool(fn, ...)` over a literal table or a constant, and a project decorator that registers its function or a `functools.wraps` wrapper |
 | Python | dict literals with `name`, `description` and `inputSchema` or `input_schema`, as hand-written `tools/list` handlers return them |
+| Python | `json.loads` of a known string that holds a list of tool definitions, tool dicts built in a comprehension over a literal table of tuples, and a project `tool` decorator that collects functions into a list |
 | Go | `mcp.NewTool(...)` with `mcp.WithDescription(...)`, `&mcp.Tool{Name: ..., Description: ...}` with schema parameter descriptions |
 | Go | `MustTool(name, description, ...)` helpers and `t("KEY", "default")` translation helpers |
 | Rust | rmcp `#[tool(description = ...)]` methods with their name, doc comments and the fields of their `Parameters<T>` struct, and older `#[tool(param)]` arguments |
@@ -360,6 +361,18 @@ The same comparison showed two faults in version 9, and both are fixed in versio
 | Benchmark and attack repositories | 44 | 2,865 | 2,878 | 0 |
 
 Each of the 74 tools that left a manifest is found again under the same name in the source code that declares it. The extractor moved to version 10, so the next scheduled run extracts every repository once more.
+
+The published state of the version 9 run still held 8,170 registry entries in 6,720 repositories that have Python, TypeScript, Go or Rust source but no tools. A fixed seed drew 40 of those repositories, and a second draw took three repositories from each of the twelve owners with the most such entries. Three owners stood out, because each of them generates many servers from one template. The 144 repositories of `sepehr071` collect every tool with a project decorator such as `@tool("Bot: list chats")`, which appends the function to a list that a later loop hands to `mcp.add_tool`. The 132 repositories of `cotlet-connect` build each tool dict inside a comprehension over a literal table of tuples, with descriptions written through `%` formatting. The 54 repositories of `benthepythondev00` keep their whole tool list as a JSON string and call `json.loads` on it when the module loads.
+
+The Python extractor now reads all three shapes. A `json.loads` call counts only when its argument is a known string and every item in it is a full tool definition. A comprehension counts only when its table is known statically and each filled dict still names an input schema. A collecting decorator counts only when its name mentions a tool, because route handlers and plugins are often collected in the same way. The resolver also reads `%` formatting with known values and small widths, so a width such as `%9999999s` stays unresolved. Schema helpers such as `_obj({...})` now pass their properties through, which also gave three tools in `manishmaurya89/mcp-guardbench` their parameter text. The tool counts match the source in every checked repository, such as 13 tools in `sepehr071/bale-mcp`, 20 in `khabbazan/ring-mcp` and 7 in each server of `cotlet-connect`.
+
+| Same clones on December 28, 2026, version 10 against version 11 | Repositories | Tools before | Tools after | Repositories that gained tools | Tools lost or changed |
+|---|---|---|---|---|---|
+| Entries with source files but no tools, fresh seed | 150 | 0 | 100 | 11 | 0 |
+| Random repositories with tools, fresh seed | 60 | 716 | 716 | 0 | 0 |
+| Benchmark and attack repositories | 44 | 2,878 | 2,878 | 0 | 3 that gained parameter text |
+
+All 100 new tools in the registry sample have fully resolved descriptions, and they carry 208 parameter descriptions. Scored with the rules and the classifier, they raised no finding at any level, and neither did the 101 new tools in the two survey samples. The full evaluation gave identical output on both benchmark extractions, so the model card numbers and the deployed model stay as they are. Each pair of runs over the same clones took between 23 and 25 seconds with both versions. The JSON and table shapes were found in one owner each, but each of those owners publishes more than fifty servers with the same code. The extractor moved to version 11, so the scheduled run after this change extracts every repository again.
 
 ## Phase 5. Public site
 

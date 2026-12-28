@@ -34,7 +34,15 @@ MAX_FILES = 5_000
 _LANGS = (python, typescript, golang, rust)
 # These readers see only some of the shapes that their language allows, so a manifest
 # beside such code often lists tools that they miss.
-_PARTIAL_PATTERNS = {"python.dict", "rust.rmcp.tool", "rust.json", "rust.Tool"}
+_PARTIAL_PATTERNS = {
+    "python.dict",
+    "python.json",
+    "python.table",
+    "python.collected",
+    "rust.rmcp.tool",
+    "rust.json",
+    "rust.Tool",
+}
 # Every file that an extractor can read matches one of these, so a clone needs nothing else.
 CHECKOUT_PATTERNS = (
     *(f"*{suffix}" for lang in _LANGS for suffix in lang.SUFFIXES),

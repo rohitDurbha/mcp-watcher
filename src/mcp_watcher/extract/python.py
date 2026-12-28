@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import ast
 import inspect
+import re
 import warnings
 
 from ..models import ParamText
+from . import manifest
 from .common import MAX_DEPTH, Resolved, Scope, concat, dedent, unresolved
 from .found import Found
 
@@ -63,6 +65,8 @@ def resolve(node: ast.AST, scope: Scope, depth: int = 0) -> Resolved:
             rights.append(node.right)
             node = node.left
         return concat([resolve(part, scope, depth + 1) for part in [node, *reversed(rights)]])
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mod):
+        return _percent(node, scope, depth)
     if isinstance(node, ast.Name):
         hit = scope.lookup(node.id)
         if hit is None:
@@ -74,6 +78,28 @@ def resolve(node: ast.AST, scope: Scope, depth: int = 0) -> Resolved:
     if isinstance(node, ast.Call):
         return _resolve_call(node, scope, depth)
     return unresolved(ast.unparse(node))
+
+
+# Plain conversions with a small width, so a hostile width such as %9999999s is never built.
+_SAFE_SPEC = re.compile(r"%[-+ #0]{0,4}\d{0,3}(?:\.\d{0,3})?[sdirfgeEc%]")
+_ANY_SPEC = re.compile(r"%[^a-zA-Z%]*[a-zA-Z%]?")
+
+
+def _percent(node: ast.BinOp, scope: Scope, depth: int) -> Resolved:
+    """``"text %s" % value`` when the format and every value are known strings."""
+    template, ok = resolve(node.left, scope, depth + 1)
+    right = node.right
+    values = right.elts if isinstance(right, ast.Tuple) else [right]
+    parts = [resolve(v, scope, depth + 1) for v in values]
+    specs = _ANY_SPEC.findall(template) if ok else []
+    if not ok or not all(p_ok for _, p_ok in parts) or not specs:
+        return unresolved(ast.unparse(node))
+    if not all(_SAFE_SPEC.fullmatch(spec) for spec in specs):
+        return unresolved(ast.unparse(node))
+    try:
+        return template % tuple(text for text, _ in parts), True
+    except (TypeError, ValueError):
+        return unresolved(ast.unparse(node))
 
 
 def _resolve_call(node: ast.Call, scope: Scope, depth: int) -> Resolved:
@@ -226,6 +252,9 @@ def _schema_params(
     if isinstance(node, ast.Call) and _called(node.func) in ("model_json_schema", "schema"):
         model = node.func.value if isinstance(node.func, ast.Attribute) else None
         return _model_params(model, scope, parent, set()) if isinstance(model, ast.Name) else []
+    if isinstance(node, ast.Call) and node.args and isinstance(node.args[0], ast.Dict):
+        # A small helper such as _obj({...}) that wraps the properties of a schema.
+        return _schema_params(node.args[0], scope, parent, depth + 1)
     if not isinstance(node, ast.Dict):
         return []
     out = []
@@ -483,10 +512,138 @@ def _from_dict(node: ast.Dict, scope: Scope) -> Found | None:
     return Found(node.lineno, "python.dict", name, *desc, _schema_params(schema, scope))
 
 
+def _from_json(node: ast.Call, scope: Scope) -> list[Found]:
+    """``json.loads("...")`` of a known string that holds a list of tool definitions."""
+    if _called(node.func) != "loads" or len(node.args) != 1 or node.keywords:
+        return []
+    if isinstance(node.func, ast.Attribute) and _called(node.func.value) != "json":
+        return []
+    text, ok = resolve(node.args[0], scope)
+    if not ok or ("inputSchema" not in text and "input_schema" not in text):
+        return []
+    arg = node.args[0]
+    # A literal that spans lines keeps the line of each tool, and an escaped one does not.
+    spans = isinstance(arg, ast.Constant) and (arg.end_lineno or arg.lineno) > arg.lineno
+    out = []
+    for f in manifest.extract(text.encode("utf-8")):
+        line = arg.lineno + f.line - 1 if spans else node.lineno
+        out.append(Found(line, "python.json", f.name, f.description, True, f.params))
+    return out
+
+
+_COMPREHENSIONS = ast.ListComp | ast.GeneratorExp | ast.SetComp
+
+
+def _from_table(node: ast.ListComp | ast.GeneratorExp | ast.SetComp, scope: Scope) -> list[Found]:
+    """``[{"name": n, "description": d, "inputSchema": s} for n, d, s in TOOLS]``.
+
+    Each item of a table known statically fills in the names of the loop, and the dict
+    must still name an MCP input schema. A table that cannot be followed gives nothing.
+    """
+    elt = node.elt
+    if not isinstance(elt, ast.Dict) or len(node.generators) != 1:
+        return []
+    gen = node.generators[0]
+    keys = {k.value for k in elt.keys if isinstance(k, ast.Constant)}
+    if gen.ifs or "name" not in keys or not keys & set(_DICT_SCHEMA_KEYS):
+        return []
+    target = gen.target
+    if isinstance(target, ast.Name):
+        names: dict[str, int | None] = {target.id: None}
+    elif isinstance(target, ast.Tuple | ast.List):
+        names = {e.id: i for i, e in enumerate(target.elts) if isinstance(e, ast.Name)}
+    else:
+        return []
+    items = _table(gen.iter, scope)
+    out = []
+    for item, home in items or ():
+        bound: dict[str, ast.expr] = {}
+        for var, index in names.items():
+            if index is None:
+                bound[var] = item
+            elif isinstance(item, ast.Tuple | ast.List) and index < len(item.elts):
+                bound[var] = item.elts[index]
+        values = [bound.get(v.id, v) if isinstance(v, ast.Name) else v for v in elt.values]
+        if any(
+            isinstance(n, ast.Name) and n.id in names and n.id not in bound
+            for v in values
+            for n in ast.walk(v)
+        ):
+            continue  # the item is shorter than the loop target
+        filled = ast.copy_location(ast.Dict(keys=elt.keys, values=values), elt)
+        hit = _from_dict(filled, home)
+        if hit is not None:
+            hit.line = getattr(item, "lineno", node.lineno)
+            hit.pattern = "python.table"
+            out.append(hit)
+    return out
+
+
+def _collects(fn: ast.FunctionDef | ast.AsyncFunctionDef, scope: Scope) -> bool:
+    """A decorator that appends the function, alone or in a tuple, to a module-level list."""
+    positional = fn.args.posonlyargs + fn.args.args
+    if len(positional) != 1:
+        return False
+    param = positional[0].arg
+    for sub in ast.walk(fn):
+        if not (
+            isinstance(sub, ast.Call)
+            and isinstance(sub.func, ast.Attribute)
+            and sub.func.attr == "append"
+            and isinstance(sub.func.value, ast.Name)
+            and len(sub.args) == 1
+        ):
+            continue
+        arg = sub.args[0]
+        items = arg.elts if isinstance(arg, ast.Tuple) else [arg]
+        if not any(isinstance(i, ast.Name) and i.id == param for i in items):
+            continue
+        hit = scope.lookup(sub.func.value.id)
+        if hit is not None and isinstance(hit[0], ast.List):
+            return True
+    return False
+
+
+def _collecting_factory(
+    dec: ast.expr, defs: dict[str, list], scope: Scope
+) -> ast.FunctionDef | ast.AsyncFunctionDef | None:
+    """The project's tool decorator behind ``@tool`` or ``@tool("Title")`` that collects.
+
+    Only a decorator whose name mentions a tool counts, because route handlers and
+    plugins are often collected the same way.
+    """
+    func = dec.func if isinstance(dec, ast.Call) else dec
+    if not isinstance(func, ast.Name) or "tool" not in func.id.lower():
+        return None
+    local = defs.get(func.id, [])
+    if len(local) == 1:
+        definition, home = local[0], scope
+    elif not local:
+        hit = _function(func, scope)
+        if hit is None:
+            return None
+        definition, home = hit
+    else:
+        return None
+    if isinstance(dec, ast.Call):  # a factory returns the inner function that collects
+        inner = [
+            s for s in definition.body if isinstance(s, ast.FunctionDef | ast.AsyncFunctionDef)
+        ]
+        returned = {
+            s.value.id
+            for s in definition.body
+            if isinstance(s, ast.Return) and isinstance(s.value, ast.Name)
+        }
+        inner = [s for s in inner if s.name in returned]
+        return definition if len(inner) == 1 and _collects(inner[0], home) else None
+    return definition if _collects(definition, home) else None
+
+
 def extract(module: ast.Module, scope: Scope) -> list[Found]:
     found: list[Found] = []
     defs: dict[str, list[ast.FunctionDef | ast.AsyncFunctionDef]] = {}
     decorated: list[tuple[ast.FunctionDef | ast.AsyncFunctionDef, ast.Name]] = []
+    collected: list[tuple[ast.FunctionDef | ast.AsyncFunctionDef, ast.expr]] = []
     registrations: list[ast.Call] = []
     for node in ast.walk(module):
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
@@ -503,11 +660,18 @@ def extract(module: ast.Module, scope: Scope) -> list[Found]:
                     break
             else:
                 decorated.extend((node, d) for d in node.decorator_list if isinstance(d, ast.Name))
+                collected.extend((node, d) for d in node.decorator_list)
         elif isinstance(node, ast.Dict):
             hit = _from_dict(node, scope)
             if hit is not None:
                 found.append(hit)
+        elif isinstance(node, _COMPREHENSIONS):
+            found.extend(_from_table(node, scope))
         elif isinstance(node, ast.Call):
+            json_tools = _from_json(node, scope)
+            if json_tools:
+                found.extend(json_tools)
+                continue
             registration = _registration(node)
             if registration is not None:
                 if isinstance(registration[1], ast.Name):
@@ -556,6 +720,14 @@ def extract(module: ast.Module, scope: Scope) -> list[Found]:
                 _from_function(
                     node, node.name, overrides, dec.lineno, "fastmcp.own_decorator", scope
                 )
+            )
+    seen = {(f.line, f.name) for f in found}
+    for node, dec in collected:
+        if (dec.lineno, node.name) in seen:
+            continue  # already found through a decorator that registers
+        if _collecting_factory(dec, defs, scope) is not None:
+            found.append(
+                _from_function(node, node.name, None, dec.lineno, "python.collected", scope)
             )
     if registrations:  # most files register with decorators, so the parent map is rarely built
         parents = {id(c): n for n in ast.walk(module) for c in ast.iter_child_nodes(n)}
