@@ -391,6 +391,10 @@ The scheduled run on December 28, 2026 put version 10 on the live registry and p
 
 Only four registry entries lost tools at an unchanged commit, against 23 in the version 9 run. Each of the four lost an object that version 10 no longer reads, because it sits in an event catalog or a test fixture. These are `wattetheria/wattetheria`, which fell from 146 to 145 tools, and `buccanet/buccanet` and `leaderiop/specforge`, which fell to none. The fourth entry is a second registry name for `wattetheria/wattetheria`.
 
+The scheduled run on December 29, 2026 put version 11 on the live registry and passed in 169 minutes of pipeline time. That makes 27 scheduled runs in a row since December 3. The commit checks for 48,114 repositories took 900 seconds with none timed out. All 42,498 repositories were extracted again in 148 minutes, which left 72 minutes of the extraction budget unused, while five clones failed. The run kept 423,355 of the 524,686 distinct scores and scored only the other 101,331. The second stage read 27 medium matches, and the main process peaked at 5.56 GB. Every progress line showed at least 8.9 GB of memory available and 83 GB of free disk. Distinct tools rose from 510,213 to 523,299, and distinct counted flags moved from 169 high and 72 medium to 175 high and 72 medium. The run reported 17 new flags and 2 cleared ones.
+
+The same run marked three repositories of `benthepythondev00` as failed extractions, and each of them lost every tool. Their tool lists are JSON strings in Python source, and an emoji in each description is written as two separate Python escapes. Python keeps those two halves apart inside a string literal, so the text could not be encoded for the JSON reader. The halves are now joined before that step, as the other extractors already did for their output. All three repositories now show their three tools with fully resolved descriptions, and none of the nine tools raised a finding at any level. A failed extraction is tried again on every run, and only repositories that failed could change. The extractor version therefore stays at 11, and the next scheduled run recovers the three repositories without a full extraction.
+
 ## Phase 5. Public site
 
 A static site on GitHub Pages offers search, a page per server with flagged evidence, trend charts and a methodology page with a dispute link.
@@ -483,6 +487,7 @@ The frame started to grow again after that pause. The scheduled run on December 
 The scheduled run on December 26 printed a frame of 12 repositories with 19 counted flags, and no flag in it was read.
 The scheduled run on December 27 printed a frame of 13 repositories with 20 counted flags, and no flag in it was read.
 The hand run with extractor version 9 that evening printed a frame of 38 repositories with 58 counted flags, so the frame now holds more than the 30 repositories that the draw needs. Most of that growth comes from text that the new Python and Rust readers found, which joins the frame as the text of version 5 did. The draw waits for the two choices under Needs Rohit that the plan asks to settle first, and no flag in the frame was read.
+The scheduled run on December 29 with extractor version 11 printed a frame of 43 repositories with 66 counted flags, and no flag in it was read.
 
 The analysis of sample C is now fixed in `research/score_sample_c.py`, written on December 20 before any tool in the frame was drawn or read. Its draft mode turns a drawn sample into `datasets/registry_review_c.json` with every label empty, in the format of the earlier samples. Its scoring mode refuses any tool without a known label and a reason, and it writes no result while the reviewer field still says the labels are pending. The baseline is sample B at draw time over all 50 tools that were counted then, of which 4 deserved a look. That gives 8 percent with an interval of 3 to 19 percent. The figure of 9 percent quoted above came from the 46 tools that the experiment could still match to their text, so the whole sample is the fairer baseline. The script reports the ratio of the two point estimates and also whether the two intervals are fully separate, so both readings of a doubling stay visible.
 
@@ -494,8 +499,8 @@ The phase7 workflow gained a `frozen` stage that scores the deployed head withou
 | At least 14 of 16 real attacks | 14 with the watch tier and 12 as counted flags |
 | No new false positives on curated benign tools | Met with 0 of 529 |
 | Sample B precision at least doubles | Met at 25 percent against 9 percent, with wide intervals |
-| Sample C precision at least doubles | The frame holds 40 of the 30 repositories it needs, and the draw waits for two choices under Needs Rohit |
-| Daily run inside its time budget | Met at 171 minutes for a full extraction against a limit of 300, with 149 of the 220 minutes of extraction budget used |
+| Sample C precision at least doubles | The frame holds 43 of the 30 repositories it needs, and the draw waits for two choices under Needs Rohit |
+| Daily run inside its time budget | Met at 169 minutes for a full extraction against a limit of 300, with 148 of the 220 minutes of extraction budget used |
 
 ## Needs Rohit
 

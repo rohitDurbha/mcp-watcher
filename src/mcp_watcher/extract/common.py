@@ -51,6 +51,11 @@ def decode_escape(seq: str) -> str:
     return body  # \" \' \\ \` and anything unknown
 
 
+def valid_utf8(text: str) -> str:
+    """Join escaped surrogate pairs and replace lone halves, so the text encodes as UTF-8."""
+    return text.encode("utf-16", "surrogatepass").decode("utf-16", "replace")
+
+
 def unresolved(source_text: str) -> Resolved:
     """Placeholder for an expression that cannot be resolved statically."""
     return "{" + " ".join(source_text.split()) + "}", False

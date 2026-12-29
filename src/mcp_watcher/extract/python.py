@@ -9,7 +9,7 @@ import warnings
 
 from ..models import ParamText
 from . import manifest
-from .common import MAX_DEPTH, Resolved, Scope, concat, dedent, unresolved
+from .common import MAX_DEPTH, Resolved, Scope, concat, dedent, unresolved, valid_utf8
 from .found import Found
 
 LANGUAGE = "python"
@@ -525,7 +525,8 @@ def _from_json(node: ast.Call, scope: Scope) -> list[Found]:
     # A literal that spans lines keeps the line of each tool, and an escaped one does not.
     spans = isinstance(arg, ast.Constant) and (arg.end_lineno or arg.lineno) > arg.lineno
     out = []
-    for f in manifest.extract(text.encode("utf-8")):
+    # A str literal keeps the two escaped halves of an emoji apart until the server sends JSON.
+    for f in manifest.extract(valid_utf8(text).encode("utf-8")):
         line = arg.lineno + f.line - 1 if spans else node.lineno
         out.append(Found(line, "python.json", f.name, f.description, True, f.params))
     return out

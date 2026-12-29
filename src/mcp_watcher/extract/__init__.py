@@ -16,7 +16,7 @@ from typing import Any
 
 from ..models import Tool
 from . import golang, manifest, python, rust, typescript
-from .common import Scope, register
+from .common import Scope, register, valid_utf8
 from .found import Found
 
 SKIP_DIRS = {
@@ -99,10 +99,7 @@ def _parse(lang: Any, path: Path, source: bytes) -> Any:
 
 
 def _valid(text: str | None) -> str | None:
-    """Join escaped surrogate pairs and replace lone halves, so the text encodes as UTF-8."""
-    if text is None:
-        return None
-    return text.encode("utf-16", "surrogatepass").decode("utf-16", "replace")
+    return None if text is None else valid_utf8(text)
 
 
 def extract_repo(

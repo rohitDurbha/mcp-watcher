@@ -254,6 +254,24 @@ def test_escaped_surrogates_become_valid_text(tmp_path):
     tool.description.encode("utf-8")  # must not raise
 
 
+def test_escaped_surrogates_inside_a_python_json_string(tmp_path):
+    from mcp_watcher.extract import extract_repo
+
+    # Shape copied from benthepythondev00/feedrail-crypto-intelligence-mcp (mcp_server.py),
+    # where an emoji written as two Python escapes made the whole repository fail.
+    (tmp_path / "server.py").write_text(
+        "import json\n"
+        'TOOLS = json.loads("[{\\"name\\": \\"fetch\\", '
+        '\\"description\\": \\"Stats for \\ud83e\\ude99 Crypto and lone \\ud83e end.\\", '
+        '\\"inputSchema\\": {\\"type\\": \\"object\\", \\"properties\\": {\\"q\\": '
+        '{\\"type\\": \\"string\\", \\"description\\": \\"Coin \\ud83e\\ude99\\"}}}}]")\n'
+    )
+    (tool,) = extract_repo(tmp_path, repo_url="https://github.com/a/b", commit="c").tools
+    assert tool.pattern == "python.json"
+    assert tool.description == "Stats for \U0001fa99 Crypto and lone \ufffd end."
+    assert [(p.name, p.text) for p in tool.params] == [("q", "Coin \U0001fa99")]
+
+
 def test_unnamed_param_text_survives_cleanup(tmp_path):
     from mcp_watcher.extract import extract_repo
 
