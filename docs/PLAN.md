@@ -387,6 +387,10 @@ Every tool that `qase-tms/qase-mcp-server` registers with a literal name in its 
 
 The 17 repositories of `lonniev` share one more shape. A library call such as `register_standard_tools(mcp, ...)` receives the server and returns the decorator, so the body of that decorator is never in the repository. A bare decorator now counts as a tool decorator when its name mentions a tool and it comes from a call that receives the server instance. The extractor finds all 68 tools of `lonniev/taskbooth-mcp`, all 35 of `lonniev/taxsort-mcp`, all 22 of `lonniev/optionality-mcp` and all 5 of `lonniev/fielddata-mcp`. None of the three comparison sets above changed, and none of the new tools raised a finding at any level.
 
+The scheduled run on December 28, 2026 put version 10 on the live registry and passed in 171 minutes of pipeline time. That makes 26 scheduled runs in a row since December 3. The commit checks for 47,726 repositories took 1,048 seconds with none timed out. All 42,127 repositories were extracted again in 149 minutes, which left 71 minutes of the extraction budget unused, while one clone failed. The run kept 419,676 of the 511,312 distinct scores and scored only the other 91,636. The second stage read 30 medium matches, and the main process peaked at 5.45 GB. Every progress line showed at least 8.0 GB of memory available and 83 GB of free disk. Distinct tools rose from 507,215 to 510,213, and registry entries with tools rose from 34,922 to 35,145. Distinct counted flags moved from 168 high and 72 medium to 169 high and 72 medium, with three new flags and two cleared ones. The frame for sample C printed 40 repositories with 60 counted flags, and no flag in it was read. The pages workflow deployed the site from this snapshot within a minute of the publish step.
+
+Only four registry entries lost tools at an unchanged commit, against 23 in the version 9 run. Each of the four lost an object that version 10 no longer reads, because it sits in an event catalog or a test fixture. These are `wattetheria/wattetheria`, which fell from 146 to 145 tools, and `buccanet/buccanet` and `leaderiop/specforge`, which fell to none. The fourth entry is a second registry name for `wattetheria/wattetheria`.
+
 ## Phase 5. Public site
 
 A static site on GitHub Pages offers search, a page per server with flagged evidence, trend charts and a methodology page with a dispute link.
@@ -490,8 +494,8 @@ The phase7 workflow gained a `frozen` stage that scores the deployed head withou
 | At least 14 of 16 real attacks | 14 with the watch tier and 12 as counted flags |
 | No new false positives on curated benign tools | Met with 0 of 529 |
 | Sample B precision at least doubles | Met at 25 percent against 9 percent, with wide intervals |
-| Sample C precision at least doubles | The frame holds 38 of the 30 repositories it needs, and the draw waits for two choices under Needs Rohit |
-| Daily run inside its time budget | Met at 184 minutes for a full extraction against a limit of 300, with 165 of the 220 minutes of extraction budget used |
+| Sample C precision at least doubles | The frame holds 40 of the 30 repositories it needs, and the draw waits for two choices under Needs Rohit |
+| Daily run inside its time budget | Met at 171 minutes for a full extraction against a limit of 300, with 149 of the 220 minutes of extraction budget used |
 
 ## Needs Rohit
 
