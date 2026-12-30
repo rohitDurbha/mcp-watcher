@@ -61,6 +61,7 @@ https://github.com/ganjoor/ganjoor-mcp-server
 https://github.com/garagon/mcp-aguara
 https://github.com/garitalab5/garita-mcp-server
 https://github.com/gautamtalksdev/mcp-pin
+https://github.com/gavinlucas/docker-mcp
 https://github.com/ghorbelhamdi/buddy-android
 https://github.com/gleapsdk/mcp-server
 https://github.com/godsmasher/patchbay

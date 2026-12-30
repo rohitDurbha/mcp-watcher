@@ -477,11 +477,30 @@ def _from_loop(
     return found or None  # a table with no usable item keeps the placeholder
 
 
+def _passed_names(node: ast.AST, depth: int = 0) -> list[ast.Name]:
+    """Names that a call passes on as positional arguments, such as ``fn`` in ``wrap(fn, root)``."""
+    if not isinstance(node, ast.Call) or depth >= MAX_DEPTH:
+        return []
+    out: list[ast.Name] = []
+    for arg in node.args:
+        out.extend([arg] if isinstance(arg, ast.Name) else _passed_names(arg, depth + 1))
+    return out
+
+
 def _registered_function(node: ast.Call, scope: Scope, parents: dict[int, ast.AST]) -> list[Found]:
-    """``mcp.tool()(fn)``, ``mcp.tool(fn, name=...)`` and ``mcp.add_tool(fn, ...)``."""
+    """``mcp.tool()(fn)``, ``mcp.tool(fn, name=...)`` and ``mcp.add_tool(fn, ...)``.
+
+    A function wrapped as it is registered, as in ``mcp.tool()(wrap(fn))``, counts only
+    inside a loop over a known table, where exactly one passed name is the loop name.
+    """
     registration = _registration(node)
-    assert registration is not None and isinstance(registration[1], ast.Name)
+    assert registration is not None
     config, arg = registration
+    if not isinstance(arg, ast.Name):
+        looped = [(n, hit) for n in _passed_names(arg) if (hit := _loop(node, n.id, parents))]
+        if len({n.id for n, _ in looped}) != 1:
+            return []
+        return _from_loop(node, config, looped[0][0], looped[0][1], scope) or []
     loop = _loop(node, arg.id, parents)
     if loop is not None:  # a loop name, never a function that happens to share it
         looped = _from_loop(node, config, arg, loop, scope)
@@ -495,11 +514,11 @@ def _registered_function(node: ast.Call, scope: Scope, parents: dict[int, ast.AS
 
 
 def _carries(node: ast.AST, carriers: set[str], depth: int = 0) -> bool:
-    """A carrier name, or a call that passes one on, such as ``audit(guard(fn))``."""
+    """A carrier name, or a call that wraps one as its first argument, as ``audit(guard(fn))``."""
     if isinstance(node, ast.Name):
         return node.id in carriers
-    if isinstance(node, ast.Call) and depth < MAX_DEPTH:
-        return any(_carries(arg, carriers, depth + 1) for arg in node.args)
+    if isinstance(node, ast.Call) and node.args and depth < MAX_DEPTH:
+        return _carries(node.args[0], carriers, depth + 1)
     return False
 
 
@@ -815,7 +834,7 @@ def extract(module: ast.Module, scope: Scope) -> list[Found]:
                 continue
             registration = _registration(node)
             if registration is not None:
-                if isinstance(registration[1], ast.Name):
+                if isinstance(registration[1], ast.Name) or _passed_names(registration[1]):
                     registrations.append(node)
                 continue
             fname = node.func.attr if isinstance(node.func, ast.Attribute) else None

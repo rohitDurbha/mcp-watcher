@@ -921,3 +921,19 @@ def test_ts_named_config_passed_after_a_string_argument():
         ("target", "'server' = the FXServer console. 'client' = the game client.")
     ]
     assert params_of(by_name["terminal_start"]) == [("command", "Program to run")]
+
+
+def test_python_functions_wrapped_while_registered_in_a_loop():
+    tools = extract_repo(FIXTURES / "python12", repo_url="r", commit="c").tools
+    assert described(tools) == [
+        (
+            "wrapped_loop.py",
+            41,
+            "check_change",
+            "Check a proposed change against the policy.",
+            True,
+        ),
+        ("wrapped_loop.py", 41, "explain_finding", "Explain one finding in plain words.", True),
+        ("wrapped_loop.py", 49, "memory_read", "Read a wiki page by its title.", True),
+    ]
+    assert {t.pattern for t in tools} == {"fastmcp.loop"}
