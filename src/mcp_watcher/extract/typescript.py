@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator
 from functools import cache
+from itertools import pairwise
 from typing import Any
 
 import tree_sitter as ts
@@ -501,6 +502,115 @@ def _from_call(node: Any, scope: Scope) -> Found | None:
     return Found(line, "ts.server.tool", name, *desc, params)
 
 
+_REGISTERS = ("registerTool", "addTool", "tool")
+
+
+def _local_function(node: Any, name: str) -> Any:
+    """A function declared under ``name`` in a block around ``node``, or None."""
+    parent = node.parent
+    while parent is not None:
+        if parent.type in ("program", "statement_block"):
+            for stmt in parent.named_children:
+                if stmt.type == "export_statement":
+                    stmt = stmt.child_by_field_name("declaration")
+                if stmt is None:
+                    continue
+                if stmt.type == "function_declaration":
+                    found = stmt.child_by_field_name("name")
+                    if found is not None and text(found) == name:
+                        return stmt
+                elif stmt.type in ("lexical_declaration", "variable_declaration"):
+                    for decl in stmt.named_children:
+                        bound = decl.child_by_field_name("name")
+                        value = _unwrap(decl.child_by_field_name("value"))
+                        if bound is not None and text(bound) == name and value is not None:
+                            return value if value.type in _FUNCTIONS else None
+        parent = parent.parent
+    return None
+
+
+def _forwards_name(node: Any, func: Any, index: int) -> bool:
+    """Whether a local helper passes its parameter at ``index`` first to ``registerTool``."""
+    if func.type != "identifier":
+        return False
+    helper = _local_function(node, text(func))
+    params = helper.child_by_field_name("parameters") if helper is not None else None
+    if params is None:
+        return False
+    names = []
+    for param in params.named_children:
+        bound = param.child_by_field_name("pattern") if param.type != "identifier" else param
+        names.append(text(bound) if bound is not None and bound.type == "identifier" else None)
+    if index >= len(names) or names[index] is None:
+        return False
+    for sub in walk(helper):
+        if sub.type != "call_expression":
+            continue
+        callee = sub.child_by_field_name("function")
+        if callee is None:
+            continue
+        if callee.type == "member_expression":
+            callee = callee.child_by_field_name("property")
+        call_args = sub.child_by_field_name("arguments")
+        first = call_args.named_children[0] if call_args and call_args.named_children else None
+        if (
+            callee is not None
+            and text(callee) in _REGISTERS
+            and first is not None
+            and first.type == "identifier"
+            and text(first) == names[index]
+        ):
+            return True
+    return False
+
+
+_TOOL_HELPER = re.compile(r"(?:^tool|Tool)$")
+
+
+def _tool_helper(func: Any) -> bool:
+    """``tool``, a name ending in ``Tool`` such as ``defineTool``, or Effect's ``Tool.make``."""
+    if func.type == "member_expression":
+        prop = func.child_by_field_name("property")
+        obj = func.child_by_field_name("object")
+        if prop is not None and obj is not None and text(prop) == "make":
+            return text(obj).split(".")[-1] == "Tool"
+        func = prop
+    return func is not None and bool(_TOOL_HELPER.search(text(func)))
+
+
+def _from_named_config(node: Any, scope: Scope) -> Found | None:
+    """``defineTool(server, 'name', { description, inputSchema })`` and ``Tool.make``.
+
+    Project helpers that forward to ``registerTool`` and Effect's ``Tool.make`` pass the
+    name as a string just before a config object. The object must hold a description and
+    no name of its own, and the name must be a known string. The called function must be
+    named as a tool helper or be a local helper that hands that argument straight to
+    ``registerTool``, because other helpers often take a key that only maps to the name.
+    """
+    func = node.child_by_field_name("function")
+    args_node = node.child_by_field_name("arguments")
+    if func is None or args_node is None:
+        return None
+    args = [a for a in args_node.named_children if a.type != "comment"]
+    for index, (before, arg) in enumerate(pairwise(args)):
+        config = _unwrap(arg)
+        if config.type != "object" or _pair(config, "name", scope) is not None:
+            continue
+        desc_node = _pair(config, "description", scope)
+        if desc_node is None or not _is_string_like(before, scope):
+            continue
+        if not _tool_helper(func) and not _forwards_name(node, func, index):
+            continue  # a helper such as register('create', ...) may map a key to the name
+        name, name_ok = resolve(before, scope)
+        if not name_ok or not name:
+            continue
+        schema = next((v for k in _SCHEMA_KEYS if (v := _pair(config, k, scope)) is not None), None)
+        params = _params(schema, scope) if schema is not None else []
+        line = config.start_point[0] + 1
+        return Found(line, "ts.named_config", name, *resolve(desc_node, scope), params)
+    return None
+
+
 _HANDLER_KEYS = ("handler", "execute")
 
 
@@ -593,7 +703,7 @@ def extract(root: Any, scope: Scope) -> list[Found]:
     for node in walk(root):
         hit = None
         if node.type == "call_expression":
-            hit = _from_call(node, scope)
+            hit = _from_call(node, scope) or _from_named_config(node, scope)
         elif node.type == "object":
             hit = _from_object(node, scope)
         elif node.type in ("class_declaration", "class"):

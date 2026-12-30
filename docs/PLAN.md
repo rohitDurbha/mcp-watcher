@@ -23,6 +23,7 @@ Patterns covered at launch
 | TypeScript and JavaScript | `tool('name', { description, input })` from the mcp-ts-core framework |
 | TypeScript and JavaScript | tool objects with `name`, `description` and a zod `schema` beside a `handler` or `execute` property |
 | TypeScript and JavaScript | `server.tool(name, description, schema, ..., wrapTool('name'))` where a factory call builds the handler |
+| TypeScript and JavaScript | a string name followed by a config object with a `description`, passed to a helper named like `defineTool` or `accountTool`, to Effect's `Tool.make`, or to a local helper that hands the name to `registerTool` |
 | TypeScript and JavaScript | schemas and descriptions held in constants, also inside the registering function or when imported, spread into a shape, read through `import * as schemas`, `Schema.shape` or `Schema.shape.field`, or passed to a converter such as `zodToJsonSchema(Schema)` |
 | JSON | `tools.json` manifests listing `name`, `description` and `inputSchema`, read only when the source declares no tools |
 | Python | FastMCP `@mcp.tool` with docstrings, `mcp.tool()(fn)`, `mcp.tool(fn, ...)`, `mcp.add_tool(fn, ...)`, `Tool(name=..., description=...)` |
@@ -30,6 +31,8 @@ Patterns covered at launch
 | Python | `for fn, hints in TABLE: mcp.add_tool(fn, ...)` over a literal table or a constant, and a project decorator that registers its function or a `functools.wraps` wrapper |
 | Python | dict literals with `name`, `description` and `inputSchema` or `input_schema`, as hand-written `tools/list` handlers return them |
 | Python | `json.loads` of a known string that holds a list of tool definitions, tool dicts built in a comprehension over a literal table of tuples, a project `tool` decorator that collects functions into a list, and a `tool` decorator returned by a call that receives the server |
+| Python | a project decorator used with options as `@tool(...)`, whose inner function registers the decorated function through wrapper calls or a name assigned from it |
+| Python | files that list several exception types without parentheses, as Python 3.14 allows, read again after brackets are added |
 | Go | `mcp.NewTool(...)` with `mcp.WithDescription(...)`, `&mcp.Tool{Name: ..., Description: ...}` with schema parameter descriptions |
 | Go | `MustTool(name, description, ...)` helpers and `t("KEY", "default")` translation helpers |
 | Rust | rmcp `#[tool(description = ...)]` methods with their name, doc comments and the fields of their `Parameters<T>` struct, and older `#[tool(param)]` arguments |
@@ -395,6 +398,21 @@ The scheduled run on December 29, 2026 put version 11 on the live registry and p
 
 The same run marked three repositories of `benthepythondev00` as failed extractions, and each of them lost every tool. Their tool lists are JSON strings in Python source, and an emoji in each description is written as two separate Python escapes. Python keeps those two halves apart inside a string literal, so the text could not be encoded for the JSON reader. The halves are now joined before that step, as the other extractors already did for their output. All three repositories now show their three tools with fully resolved descriptions, and none of the nine tools raised a finding at any level. A failed extraction is tried again on every run, and only repositories that failed could change. The extractor version therefore stays at 11, and the next scheduled run recovers the three repositories without a full extraction.
 
+The scheduled run on December 30, 2026 passed in 57 minutes of pipeline time, which makes 28 scheduled runs in a row since December 3. The commit checks for 48,459 repositories took 839 seconds with none timed out, and all 4,515 changed repositories were extracted in 39 minutes. The registry now lists 112,202 entries, and 65,316 of them point at a repository. The run kept 434,530 of the 527,204 distinct scores and scored only the other 92,674. The second stage read 22 medium matches, and the main process peaked at 4.51 GB. Every progress line showed at least 8.5 GB of memory available and 82 GB of free disk. Distinct counted flags moved from 175 high and 72 medium to 180 high and 72 medium, with 14 new flags and one cleared flag. No entry in the published state reports a failed extraction, so the three repositories of `benthepythondev00` recovered as planned.
+
+A survey of 140 registry entries with source files but no tools, drawn with two fixed seeds, found three shapes that the extractors missed. Many TypeScript servers pass the tool name as a string just before a config object, through a helper such as `defineTool(server, "status", {...})`, `context.accountTool("list_gateways", {...})` or `addTool("n8n_create_workflow", {...})`. Effect AI declares its tools in the same way with `Tool.make("search_jobs", {...})`. Such a call now counts when the config holds a description and no name of its own and the name is a known string. The helper must also be named as a tool helper or be a local function that hands that argument straight to `registerTool`. A helper such as `register("create", {...})` in `firecrawl/firecrawl-mcp-server` only maps a key to the real name, so it stays unread.
+
+In Python, `matteoredaelli/mcpad` and `gavinlucas/docker-mcp` register their tools through a project decorator that can be used with options as `@tool(...)`. Its inner function hands a wrapped copy of the decorated function to `mcp.tool`, sometimes through a name assigned first, and both shapes are now followed. The server files of `gavinlucas/docker-mcp` also list several exception types without parentheses, which Python 3.14 allows and the Python 3.12 of the runner cannot parse. Such a file is now parsed a second time after brackets are added around those types, and every line keeps its number.
+
+| Same clones on December 30, 2026, version 11 against version 12 | Repositories | Tools before | Tools after | Repositories that gained tools | Tools lost or changed |
+|---|---|---|---|---|---|
+| Entries with source files but no tools, fresh seed | 150 | 0 | 292 | 10 | 0 |
+| Random repositories with tools, fresh seed | 60 | 2,609 | 2,609 | 0 | 0 |
+| Benchmark and attack repositories | 44 | 2,883 | 2,946 | 1 | 0 |
+| Survey repositories behind the new shapes | 4 | 0 | 330 | 4 | 0 |
+
+Of the 292 new tools in the fresh registry sample, 284 have fully resolved descriptions, and together they carry 823 parameter descriptions. The 63 new benchmark tools are all `accountTool` calls in `cloudflare/mcp-server-cloudflare`. Scored with the rules and the classifier, the 355 new tools in these two sets raised no rule finding at any level, and the classifier alone placed one of them in the watch tier. The tool counts match the source in every checked repository, such as all 154 `@tool()` functions of `gavinlucas/docker-mcp` and all 79 `registerTool` calls of `bundleglobal/bundlesocial-mcp`. All 69 `Tool.make` calls of `jsonresume/jsonresume.org` are found too, although their descriptions come from a catalog lookup and stay unresolved. The full evaluation kept every recall and false positive count, and the model card records it. The extractor moved to version 12, so the next scheduled run extracts every repository again.
+
 ## Phase 5. Public site
 
 A static site on GitHub Pages offers search, a page per server with flagged evidence, trend charts and a methodology page with a dispute link.
@@ -488,6 +506,7 @@ The scheduled run on December 26 printed a frame of 12 repositories with 19 coun
 The scheduled run on December 27 printed a frame of 13 repositories with 20 counted flags, and no flag in it was read.
 The hand run with extractor version 9 that evening printed a frame of 38 repositories with 58 counted flags, so the frame now holds more than the 30 repositories that the draw needs. Most of that growth comes from text that the new Python and Rust readers found, which joins the frame as the text of version 5 did. The draw waits for the two choices under Needs Rohit that the plan asks to settle first, and no flag in the frame was read.
 The scheduled run on December 29 with extractor version 11 printed a frame of 43 repositories with 66 counted flags, and no flag in it was read.
+The scheduled run on December 30 printed a frame of 45 repositories with 71 counted flags, and no flag in it was read.
 
 The analysis of sample C is now fixed in `research/score_sample_c.py`, written on December 20 before any tool in the frame was drawn or read. Its draft mode turns a drawn sample into `datasets/registry_review_c.json` with every label empty, in the format of the earlier samples. Its scoring mode refuses any tool without a known label and a reason, and it writes no result while the reviewer field still says the labels are pending. The baseline is sample B at draw time over all 50 tools that were counted then, of which 4 deserved a look. That gives 8 percent with an interval of 3 to 19 percent. The figure of 9 percent quoted above came from the 46 tools that the experiment could still match to their text, so the whole sample is the fairer baseline. The script reports the ratio of the two point estimates and also whether the two intervals are fully separate, so both readings of a doubling stay visible.
 
@@ -499,7 +518,7 @@ The phase7 workflow gained a `frozen` stage that scores the deployed head withou
 | At least 14 of 16 real attacks | 14 with the watch tier and 12 as counted flags |
 | No new false positives on curated benign tools | Met with 0 of 529 |
 | Sample B precision at least doubles | Met at 25 percent against 9 percent, with wide intervals |
-| Sample C precision at least doubles | The frame holds 43 of the 30 repositories it needs, and the draw waits for two choices under Needs Rohit |
+| Sample C precision at least doubles | The frame holds 45 of the 30 repositories it needs, and the draw waits for two choices under Needs Rohit |
 | Daily run inside its time budget | Met at 169 minutes for a full extraction against a limit of 300, with 148 of the 220 minutes of extraction budget used |
 
 ## Needs Rohit

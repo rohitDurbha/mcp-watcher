@@ -267,6 +267,10 @@ Extractor version 11 reads Python tools from `json.loads` strings, comprehension
 
 The `frozen` stage of the phase7 workflow then scored the version 11 extraction with the deployed head and its threshold. The frozen policy counted 12 of the 16 real attacks and 14 with the watch tier, with no false positive among 533 curated benign tools. The first stage alone raised one false positive, as it did before.
 
+### Extractor version 12
+
+Extractor version 12 reads TypeScript tools whose name is passed as a string just before a config object, Python tools behind a project decorator used with options, and Python files that use the except syntax of Python 3.14. On the benchmark and attack repositories it added 63 tools from `cloudflare/mcp-server-cloudflare`, which fall under the benign rule for benchmark repositories. None of the 63 tools raises a rule finding at any level. The full evaluation ran on the clones of December 30, 2026 with both versions. Every real attack result, every curated benign false positive count and the rules PR-AUC stayed identical. The benign training split grew from 1,623 to 1,685 tools, so the retrained classifier moved from a PR-AUC of 0.879 to 0.885 with overlapping intervals. Held-out family results moved in both directions, by as much as ten points of recall for fake compliance, because the held-out draws change when the benign pool grows. The deployed model stays watcher-lr-2, and the raw output lives in `docs/results/extractor12_eval.json`.
+
 ## Comparison with earlier work
 
 A 2026 study trained classifiers on MCPTox and reported perfect binary scores, while noting that the task might be too easy and that paraphrases were added before splitting. This project avoids those issues by testing only on real attacks that were never used for training, by grouping splits by repository and attack family, by measuring generalization to unseen attack families, and by reviewing its own flags on live data.

@@ -836,3 +836,88 @@ def test_manifest_beside_partly_read_rust_code():
         ("src/main.rs", "check_drawing", "rust.json"),
         ("tools.json", "open_circuit", "json.manifest"),
     ]
+
+
+def test_python_own_decorator_with_options():
+    tools = extract_repo(FIXTURES / "python9", repo_url="r", commit="c").tools
+    assert described(tools) == [
+        (
+            "wrapper_server.py",
+            30,
+            "whoami",
+            "Report the identity the connection is bound as.",
+            True,
+        ),
+        (
+            "wrapper_server.py",
+            36,
+            "delete_user",
+            "Delete one user account from the directory.",
+            True,
+        ),
+    ]
+    assert {t.pattern for t in tools} == {"fastmcp.own_decorator"}
+
+
+def test_python_own_decorator_factory_used_from_other_modules():
+    tools = extract_repo(FIXTURES / "python10", repo_url="r", commit="c").tools
+    assert described(tools) == [
+        (
+            "pkg/tools/containers.py",
+            4,
+            "container_inspect",
+            "Return the full inspect detail for a single container.",
+            True,
+        ),
+        (
+            "pkg/tools/containers.py",
+            10,
+            "container_logs",
+            "Fetch the recent log lines of a container.",
+            True,
+        ),
+    ]
+    assert {t.pattern for t in tools} == {"fastmcp.own_decorator"}
+
+
+def test_python_except_clause_without_parentheses_still_parses():
+    tools = extract_repo(FIXTURES / "python11", repo_url="r", commit="c").tools
+    assert described(tools) == [
+        (
+            "modern_server.py",
+            18,
+            "container_list",
+            "List the containers on the daemon, running ones by default.",
+            True,
+        ),
+    ]
+
+
+def test_ts_named_config_passed_after_a_string_argument():
+    tools = extract_repo(FIXTURES / "ts8", repo_url="r", commit="c").tools
+    assert described(tools) == [
+        (
+            "define.ts",
+            15,
+            "status",
+            "Report RCON configuration for the server. Call this first.",
+            True,
+        ),
+        ("define.ts", 25, "run_command", "Run one console command on the chosen target.", True),
+        ("define.ts", 33, "ping", "Answer with pong.", True),
+        (
+            "helper.ts",
+            15,
+            "terminal_start",
+            "Start a new terminal session and return its session_id.",
+            True,
+        ),
+        ("toolkit.ts", 6, "search_jobs", "Search the open jobs by words, place and level.", True),
+        ("toolkit.ts", 18, "get_account", "Show the signed-in account and its plan.", True),
+    ]
+    by_name = {t.name: t for t in tools}
+    assert by_name["status"].pattern == "ts.named_config"
+    assert params_of(by_name["run_command"]) == [
+        ("target", "'server' = the FXServer console. 'client' = the game client.")
+    ]
+    assert params_of(by_name["terminal_start"]) == [("command", "Program to run")]

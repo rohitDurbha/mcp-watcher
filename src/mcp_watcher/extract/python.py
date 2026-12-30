@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import ast
 import inspect
+import io
 import re
+import tokenize
 import warnings
 
 from ..models import ParamText
@@ -18,13 +20,64 @@ _DEFINITIONS = ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef
 _TOOL_CTORS = {"Tool", "MCPTool", "McpTool"}
 
 
-def parse(source: bytes) -> ast.Module | None:
+def _parse(source: bytes | str) -> ast.Module | None:
     try:
         with warnings.catch_warnings():  # untrusted code is full of invalid escape sequences
             warnings.simplefilter("ignore", SyntaxWarning)
             return ast.parse(source)
     except (SyntaxError, ValueError):
         return None
+
+
+def parse(source: bytes) -> ast.Module | None:
+    module = _parse(source)
+    if module is None and b"except" in source:
+        newer = _parenthesize_excepts(source)
+        if newer is not None:
+            module = _parse(newer)
+    return module
+
+
+def _parenthesize_excepts(source: bytes) -> str | None:
+    """Rewrite ``except A, B:`` from Python 3.14 as ``except (A, B):`` for older parsers.
+
+    Only the brackets are added, so every line keeps its number. Returns None when no
+    clause needs them or the tokenizer cannot read the file.
+    """
+    try:
+        encoding = tokenize.detect_encoding(io.BytesIO(source).readline)[0]
+        lines = source.decode(encoding).splitlines(keepends=True)
+        tokens = list(tokenize.generate_tokens(io.StringIO("".join(lines)).readline))
+    except (SyntaxError, UnicodeDecodeError, LookupError, tokenize.TokenError):
+        return None
+    inserts: list[tuple[int, int, str]] = []
+    for i, tok in enumerate(tokens):
+        if tok.type != tokenize.NAME or tok.string != "except":
+            continue
+        j = i + 1
+        if j < len(tokens) and tokens[j].string == "*":
+            j += 1
+        start, depth, comma = j, 0, False
+        while j < len(tokens):
+            t = tokens[j]
+            if t.type == tokenize.OP and t.string in "([{":
+                depth += 1
+            elif t.type == tokenize.OP and t.string in ")]}":
+                depth -= 1
+            elif depth == 0 and t.string == ",":
+                comma = True
+            elif depth == 0 and (t.string in (":", "as") or t.type == tokenize.NEWLINE):
+                break
+            j += 1
+        if comma and j < len(tokens) and tokens[j].string == ":" and j > start:
+            inserts.append((*tokens[start].start, "("))
+            inserts.append((*tokens[j].start, ")"))
+    if not inserts:
+        return None
+    for row, col, mark in sorted(inserts, reverse=True):
+        line = lines[row - 1]
+        lines[row - 1] = line[:col] + mark + line[col:]
+    return "".join(lines)
 
 
 def constants(module: ast.Module) -> dict[str, ast.expr]:
@@ -441,12 +494,23 @@ def _registered_function(node: ast.Call, scope: Scope, parents: dict[int, ast.AS
     return [_from_function(fn, arg.id, config, node.lineno, "fastmcp.call", scope, fn_scope)]
 
 
-def _own_decorator(
+def _carries(node: ast.AST, carriers: set[str], depth: int = 0) -> bool:
+    """A carrier name, or a call that passes one on, such as ``audit(guard(fn))``."""
+    if isinstance(node, ast.Name):
+        return node.id in carriers
+    if isinstance(node, ast.Call) and depth < MAX_DEPTH:
+        return any(_carries(arg, carriers, depth + 1) for arg in node.args)
+    return False
+
+
+def _registers_param(
     fn: ast.FunctionDef | ast.AsyncFunctionDef,
 ) -> tuple[ast.Call, ast.Call, str] | None:
-    """A project's decorator that registers its argument or a ``functools.wraps`` wrapper.
+    """A function that registers its only positional parameter or a wrapper around it.
 
-    Returns the registering call, its config call and the name of the decorator's parameter.
+    The parameter counts when it reaches the registering call directly, through a
+    ``functools.wraps`` wrapper, through a name assigned from it, or through calls that
+    pass it on. Returns the registering call, its config call and the parameter name.
     """
     positional = fn.args.posonlyargs + fn.args.args
     if len(positional) != 1 or (
@@ -454,7 +518,8 @@ def _own_decorator(
     ):
         return None
     param = positional[0].arg
-    wrappers = {param}
+    carriers = {param}
+    assigned: list[tuple[str, ast.expr]] = []
     for sub in ast.walk(fn):
         if isinstance(sub, ast.FunctionDef | ast.AsyncFunctionDef) and sub is not fn:
             for dec in sub.decorator_list:
@@ -465,17 +530,61 @@ def _own_decorator(
                     and isinstance(dec.args[0], ast.Name)
                     and dec.args[0].id == param
                 ):
-                    wrappers.add(sub.name)
+                    carriers.add(sub.name)
+        elif isinstance(sub, ast.Assign):
+            assigned.extend((t.id, sub.value) for t in sub.targets if isinstance(t, ast.Name))
+    grown = True
+    while grown:  # ``target = func`` and later ``target = guard(func)``
+        grown = False
+        for name, value in assigned:
+            if name not in carriers and _carries(value, carriers):
+                carriers.add(name)
+                grown = True
     for sub in ast.walk(fn):
         if isinstance(sub, ast.Call):
             registration = _registration(sub)
-            if (
-                registration
-                and isinstance(registration[1], ast.Name)
-                and registration[1].id in wrappers
-            ):
+            if registration and _carries(registration[1], carriers):
                 return sub, registration[0], param
     return None
+
+
+def _own_decorator(
+    fn: ast.FunctionDef | ast.AsyncFunctionDef, called: bool
+) -> tuple[ast.Call, ast.Call, str] | None:
+    """A project's decorator that registers the function it decorates.
+
+    Used bare as ``@tool``, the decorator itself or an inner function it returns does the
+    registering. Used with options as ``@tool(...)``, an inner function that the decorator
+    returns does it. Returns the registering call, its config call and the parameter name.
+    """
+    if not called:
+        hit = _registers_param(fn)
+        if hit is not None or len(fn.args.posonlyargs + fn.args.args) != 1:
+            return hit
+    returned = {
+        n.id
+        for stmt in fn.body
+        if isinstance(stmt, ast.Return) and stmt.value is not None
+        for n in ast.walk(stmt.value)
+        if isinstance(n, ast.Name)
+    }
+    for stmt in fn.body:
+        if isinstance(stmt, ast.FunctionDef | ast.AsyncFunctionDef) and stmt.name in returned:
+            hit = _registers_param(stmt)
+            if hit is not None:
+                return hit
+    return None
+
+
+def _forwarded(config: ast.Call, dec: ast.expr) -> ast.Call:
+    """Name and description given to ``@tool(...)`` when the decorator forwards ``**kwargs``."""
+    if not isinstance(dec, ast.Call) or not any(kw.arg is None for kw in config.keywords):
+        return config
+    given = [kw for kw in dec.keywords if kw.arg in ("name", "description")]
+    if not given:
+        return config
+    kept = [kw for kw in config.keywords if kw.arg not in ("name", "description")]
+    return ast.Call(func=config.func, args=config.args, keywords=kept + given)
 
 
 def _enclosing(node: ast.AST, parents: dict[int, ast.AST]) -> list[ast.AST]:
@@ -669,7 +778,7 @@ def _bound_to_server(dec: ast.expr, scope: Scope) -> bool:
 def extract(module: ast.Module, scope: Scope) -> list[Found]:
     found: list[Found] = []
     defs: dict[str, list[ast.FunctionDef | ast.AsyncFunctionDef]] = {}
-    decorated: list[tuple[ast.FunctionDef | ast.AsyncFunctionDef, ast.Name]] = []
+    decorated: list[tuple[ast.FunctionDef | ast.AsyncFunctionDef, ast.expr]] = []
     collected: list[tuple[ast.FunctionDef | ast.AsyncFunctionDef, ast.expr]] = []
     registrations: list[ast.Call] = []
     for node in ast.walk(module):
@@ -686,7 +795,12 @@ def extract(module: ast.Module, scope: Scope) -> list[Found]:
                     )
                     break
             else:
-                decorated.extend((node, d) for d in node.decorator_list if isinstance(d, ast.Name))
+                decorated.extend(
+                    (node, d)
+                    for d in node.decorator_list
+                    if isinstance(d, ast.Name)
+                    or (isinstance(d, ast.Call) and isinstance(d.func, ast.Name))
+                )
                 collected.extend((node, d) for d in node.decorator_list)
         elif isinstance(node, ast.Dict):
             hit = _from_dict(node, scope)
@@ -719,30 +833,34 @@ def extract(module: ast.Module, scope: Scope) -> list[Found]:
                 Found(node.lineno, "python.Tool", resolve(name_node, scope)[0], *desc, params)
             )
 
-    own: dict[int, tuple[ast.Call, ast.Call, str] | None] = {}
+    own: dict[tuple[int, bool], tuple[ast.Call, ast.Call, str] | None] = {}
 
     def registers(
-        fn: ast.FunctionDef | ast.AsyncFunctionDef,
+        fn: ast.FunctionDef | ast.AsyncFunctionDef, called: bool = False
     ) -> tuple[ast.Call, ast.Call, str] | None:
-        if id(fn) not in own:
-            own[id(fn)] = _own_decorator(fn)
-        return own[id(fn)]
+        if (id(fn), called) not in own:
+            own[(id(fn), called)] = _own_decorator(fn, called)
+        return own[(id(fn), called)]
 
     top = {id(stmt) for stmt in module.body}  # its bare uses may live in any file
     used: set[int] = set()  # decorators with a bare use in this file
     for node, dec in decorated:
-        local = defs.get(dec.id, [])
+        called = isinstance(dec, ast.Call)
+        ref = dec.func if isinstance(dec, ast.Call) else dec
+        assert isinstance(ref, ast.Name)
+        local = defs.get(ref.id, [])
         if len(local) == 1:
             definition = local[0]
         elif not local:
-            hit = _function(dec, scope)
+            hit = _function(ref, scope)
             definition = hit[0] if hit else None
         else:
             definition = None
-        registered = registers(definition) if definition is not None else None
+        registered = registers(definition, called) if definition is not None else None
         if registered is not None:
             used.add(id(definition))
-            overrides = _overrides(registered[1], {registered[2]: None})
+            config = _forwarded(registered[1], dec)
+            overrides = _overrides(config, {registered[2]: None})
             found.append(
                 _from_function(
                     node, node.name, overrides, dec.lineno, "fastmcp.own_decorator", scope
@@ -762,7 +880,8 @@ def extract(module: ast.Module, scope: Scope) -> list[Found]:
         parents = {id(c): n for n in ast.walk(module) for c in ast.iter_child_nodes(n)}
         for node in registrations:
             if any(
-                (registers(fn) or (None,))[0] is node and (id(fn) in top or id(fn) in used)
+                ((registers(fn) or (None,))[0] is node and (id(fn) in top or id(fn) in used))
+                or ((registers(fn, True) or (None,))[0] is node and id(fn) in used)
                 for fn in _enclosing(node, parents)
             ):
                 continue  # the decorated functions are the tools, found where they are defined
