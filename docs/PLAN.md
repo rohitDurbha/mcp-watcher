@@ -414,6 +414,8 @@ In Python, `matteoredaelli/mcpad`, `rjcogburn/plasma-mcp` and `gavinlucas/docker
 
 Of the 302 new tools in the fresh registry sample, 294 have fully resolved descriptions, and together they carry 823 parameter descriptions. The 63 new benchmark tools are all `accountTool` calls in `cloudflare/mcp-server-cloudflare`. Scored with the rules and the classifier, the 365 new tools in these two sets raised no rule finding at any level, and the classifier alone placed one of them in the watch tier. In the survey repositories, eight tools of `gavinlucas/docker-mcp` raised medium flags from the credential file rule. Those flags have now been read, so that repository joined `datasets/sample_c_exclude.txt`. The tool counts match the source in every checked repository, such as all 154 `@tool()` functions of `gavinlucas/docker-mcp`, all 102 of `rjcogburn/plasma-mcp` and all 79 `registerTool` calls of `bundleglobal/bundlesocial-mcp`. All 69 `Tool.make` calls of `jsonresume/jsonresume.org` are found too, although their descriptions come from a catalog lookup and stay unresolved. The full evaluation kept every recall and false positive count, and the model card records it. The extractor moved to version 12, so the next scheduled run extracts every repository again.
 
+The scheduled run on December 31, 2026 put version 12 on the live registry and passed in 177 minutes of pipeline time. That makes 29 scheduled runs in a row since December 3. The commit checks for 48,830 repositories took 806 seconds with none timed out. All 43,157 repositories were extracted again in 157 minutes with no failed clone, which left 63 minutes of the extraction budget unused. The registry now lists 113,360 entries, and 65,737 of them point at a repository. Distinct tools rose from 525,917 to 546,386, and the run kept 437,206 of the 547,842 distinct scores and scored the other 110,636. The second stage read 35 medium matches, and the main process peaked at 5.71 GB. Every progress line showed at least 6.6 GB of memory available and 82 GB of free disk. Distinct counted flags moved from 180 high and 72 medium to 185 high and 85 medium, with 22 new flags and none cleared. A full extraction now takes about eight minutes longer than on December 28, because the registry keeps growing. At that pace the budget of 220 minutes still holds for several weeks, and a run that reaches it keeps the old tools of every repository it could not reach.
+
 ## Phase 5. Public site
 
 A static site on GitHub Pages offers search, a page per server with flagged evidence, trend charts and a methodology page with a dispute link.
@@ -508,6 +510,7 @@ The scheduled run on December 27 printed a frame of 13 repositories with 20 coun
 The hand run with extractor version 9 that evening printed a frame of 38 repositories with 58 counted flags, so the frame now holds more than the 30 repositories that the draw needs. Most of that growth comes from text that the new Python and Rust readers found, which joins the frame as the text of version 5 did. The draw waits for the two choices under Needs Rohit that the plan asks to settle first, and no flag in the frame was read.
 The scheduled run on December 29 with extractor version 11 printed a frame of 43 repositories with 66 counted flags, and no flag in it was read.
 The scheduled run on December 30 printed a frame of 45 repositories with 71 counted flags, and no flag in it was read.
+The scheduled run on December 31 with extractor version 12 printed a frame of 54 repositories with 84 counted flags, and no flag in it was read.
 
 The analysis of sample C is now fixed in `research/score_sample_c.py`, written on December 20 before any tool in the frame was drawn or read. Its draft mode turns a drawn sample into `datasets/registry_review_c.json` with every label empty, in the format of the earlier samples. Its scoring mode refuses any tool without a known label and a reason, and it writes no result while the reviewer field still says the labels are pending. The baseline is sample B at draw time over all 50 tools that were counted then, of which 4 deserved a look. That gives 8 percent with an interval of 3 to 19 percent. The figure of 9 percent quoted above came from the 46 tools that the experiment could still match to their text, so the whole sample is the fairer baseline. The script reports the ratio of the two point estimates and also whether the two intervals are fully separate, so both readings of a doubling stay visible.
 
@@ -519,8 +522,8 @@ The phase7 workflow gained a `frozen` stage that scores the deployed head withou
 | At least 14 of 16 real attacks | 14 with the watch tier and 12 as counted flags |
 | No new false positives on curated benign tools | Met with 0 of 529 |
 | Sample B precision at least doubles | Met at 25 percent against 9 percent, with wide intervals |
-| Sample C precision at least doubles | The frame holds 45 of the 30 repositories it needs, and the draw waits for two choices under Needs Rohit |
-| Daily run inside its time budget | Met at 169 minutes for a full extraction against a limit of 300, with 148 of the 220 minutes of extraction budget used |
+| Sample C precision at least doubles | The frame holds 54 of the 30 repositories it needs, and the draw waits for two choices under Needs Rohit |
+| Daily run inside its time budget | Met at 177 minutes for a full extraction against a limit of 300, with 157 of the 220 minutes of extraction budget used |
 
 ## Needs Rohit
 
