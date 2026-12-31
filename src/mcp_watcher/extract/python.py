@@ -315,8 +315,13 @@ def _schema_params(
         return []
     out = []
     for key, value in zip(node.keys, node.values, strict=True):
+        if key is None:  # ``{**SHARED, **required}`` spreads more properties into a schema
+            out.extend(_schema_params(value, scope, parent, depth + 1))
+            continue
         if not (isinstance(key, ast.Constant) and isinstance(key.value, str)):
             continue
+        if key.value == "required" and parent != "properties":
+            continue  # a list of names, even when built as ``list(props)`` from the properties
         if key.value == "description" and parent != "properties":
             out.append(ParamText(parent, resolve(value, scope)[0]))
         elif isinstance(value, ast.Dict | ast.Name | ast.Call | ast.BoolOp):
@@ -395,6 +400,14 @@ def _table(node: ast.AST, scope: Scope, depth: int = 0) -> list[tuple[ast.expr, 
             else:
                 out.append((item, scope))
         return out
+    if (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "items"
+        and not node.args
+        and not node.keywords
+    ):
+        return _dict_items(node.func.value, scope, depth + 1)
     hit = None
     if isinstance(node, ast.Name):
         hit = scope.lookup(node.id)
@@ -403,6 +416,24 @@ def _table(node: ast.AST, scope: Scope, depth: int = 0) -> list[tuple[ast.expr, 
     if hit is None or isinstance(hit[0], _DEFINITIONS):
         return None
     return _table(hit[0], hit[1], depth + 1)
+
+
+def _dict_items(node: ast.AST, scope: Scope, depth: int) -> list[tuple[ast.expr, Scope]] | None:
+    """``TABLE.items()`` of a literal dict, as ``(key, value)`` tuples."""
+    if depth > MAX_DEPTH:
+        return None
+    if isinstance(node, ast.Name):
+        hit = scope.lookup(node.id)
+        if hit is None or not isinstance(hit[0], ast.Dict):
+            return None
+        node, scope = hit
+    if not isinstance(node, ast.Dict) or any(k is None for k in node.keys):
+        return None  # ``**more`` hides some of the items
+    out: list[tuple[ast.expr, Scope]] = []
+    for key, value in zip(node.keys, node.values, strict=True):
+        pair = ast.Tuple(elts=[key, value], ctx=ast.Load())
+        out.append((ast.copy_location(pair, key), scope))
+    return out
 
 
 def _loop(
@@ -656,7 +687,7 @@ def _builder(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> ast.Dict | None:
     if len(body) != 1 or not isinstance(body[0], ast.Return):
         return None
     out = body[0].value
-    if not isinstance(out, ast.Dict) or fn.args.vararg or fn.args.kwarg:
+    if not isinstance(out, ast.Dict) or fn.args.vararg:
         return None
     fields = {
         k.value: v for k, v in zip(out.keys, out.values, strict=True) if isinstance(k, ast.Constant)
@@ -667,7 +698,7 @@ def _builder(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> ast.Dict | None:
     for key in ("name", "description"):
         if not (isinstance(fields.get(key), ast.Name) and fields[key].id in params):
             return None
-    return out
+    return out  # a ``**options`` parameter only ever fills the schema, as both names are named
 
 
 class _Bind(ast.NodeTransformer):
@@ -691,11 +722,21 @@ def _from_builder(
     bound.update(defaults)
     bound.update((p.arg, d) for p, d in zip(a.kwonlyargs, a.kw_defaults, strict=True) if d)
     bound.update(zip(positional, node.args, strict=False))
+    named = set(positional) | {p.arg for p in a.kwonlyargs}
+    extra = ast.Dict(keys=[], values=[])
     for kw in node.keywords:
         if kw.arg is None:
             return None  # **options could hold the name or the description
-        bound[kw.arg] = kw.value
-    if any(p not in bound for p in positional + [p.arg for p in a.kwonlyargs]):
+        if kw.arg in named:
+            bound[kw.arg] = kw.value
+        elif a.kwarg is not None:
+            extra.keys.append(ast.Constant(kw.arg))
+            extra.values.append(kw.value)
+        else:
+            return None  # the call does not fit this helper
+    if a.kwarg is not None:
+        bound[a.kwarg.arg] = extra
+    if any(p not in bound for p in named):
         return None
     filled = _Bind(bound).visit(copy.deepcopy(out))
     hit = _from_dict(filled, scope)
@@ -728,6 +769,55 @@ def _from_json(node: ast.Call, scope: Scope) -> list[Found]:
 _COMPREHENSIONS = ast.ListComp | ast.GeneratorExp | ast.SetComp
 
 
+def _target_names(target: ast.expr) -> set[str] | None:
+    """Names bound by a loop target, which may hold nested tuples."""
+    if isinstance(target, ast.Name):
+        return {target.id}
+    if isinstance(target, ast.Tuple | ast.List):
+        out: set[str] = set()
+        for e in target.elts:
+            inner = _target_names(e)
+            if inner is None:
+                return None
+            out |= inner
+        return out
+    return None
+
+
+def _bind_target(target: ast.expr, item: ast.expr, bound: dict[str, ast.expr]) -> None:
+    """Fill ``bound`` from one table item. A part missing from a short item stays unbound."""
+    if isinstance(target, ast.Name):
+        bound[target.id] = item
+    elif isinstance(target, ast.Tuple | ast.List) and isinstance(item, ast.Tuple | ast.List):
+        for sub, value in zip(target.elts, item.elts, strict=False):
+            _bind_target(sub, value, bound)
+
+
+def _fill_table(
+    elt: ast.Dict, target: ast.expr, iterable: ast.expr, scope: Scope, line: int
+) -> list[Found]:
+    """One tool dict for each item of a table known statically."""
+    keys = {k.value for k in elt.keys if isinstance(k, ast.Constant)}
+    if "name" not in keys or not keys & set(_DICT_SCHEMA_KEYS):
+        return []
+    names = _target_names(target)
+    if not names:
+        return []
+    out = []
+    for item, home in _table(iterable, scope) or ():
+        bound: dict[str, ast.expr] = {}
+        _bind_target(target, item, bound)
+        if any(isinstance(n, ast.Name) and n.id in names - bound.keys() for n in ast.walk(elt)):
+            continue  # the item is shorter than the loop target
+        filled = _Bind(bound).visit(copy.deepcopy(elt))
+        hit = _from_dict(filled, home)
+        if hit is not None:
+            hit.line = getattr(item, "lineno", line)
+            hit.pattern = "python.table"
+            out.append(hit)
+    return out
+
+
 def _from_table(node: ast.ListComp | ast.GeneratorExp | ast.SetComp, scope: Scope) -> list[Found]:
     """``[{"name": n, "description": d, "inputSchema": s} for n, d, s in TOOLS]``.
 
@@ -738,38 +828,32 @@ def _from_table(node: ast.ListComp | ast.GeneratorExp | ast.SetComp, scope: Scop
     if not isinstance(elt, ast.Dict) or len(node.generators) != 1:
         return []
     gen = node.generators[0]
-    keys = {k.value for k in elt.keys if isinstance(k, ast.Constant)}
-    if gen.ifs or "name" not in keys or not keys & set(_DICT_SCHEMA_KEYS):
+    if gen.ifs:
         return []
-    target = gen.target
-    if isinstance(target, ast.Name):
-        names: dict[str, int | None] = {target.id: None}
-    elif isinstance(target, ast.Tuple | ast.List):
-        names = {e.id: i for i, e in enumerate(target.elts) if isinstance(e, ast.Name)}
-    else:
+    return _fill_table(elt, gen.target, gen.iter, scope, node.lineno)
+
+
+def _from_loop_table(node: ast.For, scope: Scope) -> list[Found]:
+    """``for name, (fn, desc, props) in TOOLS.items(): out.append({"name": name, ...})``.
+
+    The dict must name the loop name as the tool name, so a loop that only formats
+    some other record never yields tools.
+    """
+    names = _target_names(node.target)
+    if not names:
         return []
-    items = _table(gen.iter, scope)
     out = []
-    for item, home in items or ():
-        bound: dict[str, ast.expr] = {}
-        for var, index in names.items():
-            if index is None:
-                bound[var] = item
-            elif isinstance(item, ast.Tuple | ast.List) and index < len(item.elts):
-                bound[var] = item.elts[index]
-        values = [bound.get(v.id, v) if isinstance(v, ast.Name) else v for v in elt.values]
-        if any(
-            isinstance(n, ast.Name) and n.id in names and n.id not in bound
-            for v in values
-            for n in ast.walk(v)
-        ):
-            continue  # the item is shorter than the loop target
-        filled = ast.copy_location(ast.Dict(keys=elt.keys, values=values), elt)
-        hit = _from_dict(filled, home)
-        if hit is not None:
-            hit.line = getattr(item, "lineno", node.lineno)
-            hit.pattern = "python.table"
-            out.append(hit)
+    for sub in ast.walk(node):
+        if not isinstance(sub, ast.Dict) or sub is node.iter:
+            continue
+        fields = {
+            k.value: v
+            for k, v in zip(sub.keys, sub.values, strict=True)
+            if isinstance(k, ast.Constant)
+        }
+        name = fields.get("name")
+        if isinstance(name, ast.Name) and name.id in names:
+            out.extend(_fill_table(sub, node.target, node.iter, scope, node.lineno))
     return out
 
 
@@ -893,6 +977,8 @@ def extract(module: ast.Module, scope: Scope) -> list[Found]:
                 found.append(hit)
         elif isinstance(node, _COMPREHENSIONS):
             found.extend(_from_table(node, scope))
+        elif isinstance(node, ast.For):
+            found.extend(_from_loop_table(node, scope))
         elif isinstance(node, ast.Call):
             if isinstance(node.func, ast.Name):
                 local_calls.append(node)

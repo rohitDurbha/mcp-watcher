@@ -940,7 +940,8 @@ def test_python_functions_wrapped_while_registered_in_a_loop():
 
 
 def test_python_tool_dicts_built_by_a_local_helper():
-    tools = extract_repo(FIXTURES / "python13", repo_url="r", commit="c").tools
+    every = extract_repo(FIXTURES / "python13", repo_url="r", commit="c").tools
+    tools = [t for t in every if t.path == "builder_server.py"]
     assert described(tools) == [
         (
             "builder_server.py",
@@ -1013,3 +1014,54 @@ def test_javascript_tool_objects_built_by_a_local_helper():
     assert params_of(by_name["live_status"]) == [lang]
     assert params_of(by_name["quests"]) == [lang, ("zone", "Only quests in this zone.")]
     assert params_of(by_name["read_file"]) == [("path", "Path inside the shared folder.")]
+
+
+def test_python_tool_helper_that_takes_schema_properties_as_keywords():
+    every = extract_repo(FIXTURES / "python13", repo_url="r", commit="c").tools
+    tools = [t for t in every if t.path == "options_server.py"]
+    assert described(tools) == [
+        (
+            "options_server.py",
+            22,
+            "lookup_manual",
+            "Find public appliance manuals by exact model.",
+            True,
+        ),
+        (
+            "options_server.py",
+            23,
+            "read_manual_page",
+            "Read the original text of one numbered page.",
+            True,
+        ),
+    ]
+    model = ("model", "Complete model code including suffix.")
+    by_name = {t.name: t for t in tools}
+    assert params_of(by_name["lookup_manual"]) == [model]
+    assert params_of(by_name["read_manual_page"]) == [
+        model,
+        ("sha256", "Exact sha256 of a matching file."),
+    ]
+
+
+def test_python_tool_dicts_built_from_a_table_keyed_by_name():
+    tools = extract_repo(FIXTURES / "python14", repo_url="r", commit="c").tools
+    assert described(tools) == [
+        (
+            "keyed_tables.py",
+            7,
+            "chat_read",
+            "Read the original message behind a reference. "
+            "Returns an error for an unknown reference.",
+            True,
+        ),
+        ("keyed_tables.py", 8, "history", "Trace decisions on one topic.", True),
+        ("keyed_tables.py", 29, "guide", "Read this first, once per session.", True),
+        ("keyed_tables.py", 30, "tables", "List all tables and views of a connection.", True),
+    ]
+    assert {t.pattern for t in tools} == {"python.table"}
+    by_name = {t.name: t for t in tools}
+    assert params_of(by_name["chat_read"]) == [
+        ("reference", "Exact reference from an earlier search.")
+    ]
+    assert params_of(by_name["tables"]) == [("connection", "Connection name.")]
