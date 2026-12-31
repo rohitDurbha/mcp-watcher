@@ -378,15 +378,33 @@ def _is_string_like(node: Any, scope: Scope) -> bool:
     return True
 
 
+_CASTS = ("as_expression", "satisfies_expression", "parenthesized_expression")
+
+
 def _in_tools_array(obj: Any) -> bool:
+    """An object inside ``tools: [...]`` or inside ``const TOOLS: ToolDef[] = [...]``.
+
+    The variable must be named tools in any case, so a palette such as ``EDITOR_TOOLS``
+    stays unread.
+    """
     parent = obj.parent
     if parent is None or parent.type != "array":
         return False
-    pair = parent.parent
-    if pair is None or pair.type != "pair":
+    holder = parent.parent
+    while holder is not None and holder.type in _CASTS:
+        holder = holder.parent
+    if holder is None:
         return False
-    key = pair.child_by_field_name("key")
-    return key is not None and text(key).strip("\"'`") == "tools"
+    if holder.type == "pair":
+        key = holder.child_by_field_name("key")
+        return key is not None and text(key).strip("\"'`") == "tools"
+    if holder.type == "variable_declarator":
+        name = holder.child_by_field_name("name")
+        return name is not None and name.type == "identifier" and text(name).lower() == "tools"
+    return False
+
+
+_ARRAY_SCHEMA_KEYS = ("schema", "input")
 
 
 _SCOPES = (*_FUNCTIONS, "function_declaration", "method_definition")
@@ -500,6 +518,154 @@ def _from_call(node: Any, scope: Scope) -> Found | None:
     schema = rest[0] if len(rest) > 1 else None
     params = _params(schema, scope) if schema is not None else []
     return Found(line, "ts.server.tool", name, *desc, params)
+
+
+def _param_names(helper: Any) -> list[str | None]:
+    params = helper.child_by_field_name("parameters")
+    if params is None:
+        single = helper.child_by_field_name("parameter")  # x => ({ ... })
+        return [text(single)] if single is not None and single.type == "identifier" else []
+    names: list[str | None] = []
+    for param in params.named_children:
+        if param.type == "comment":
+            continue
+        bound = param
+        if param.type in ("required_parameter", "optional_parameter"):
+            bound = param.child_by_field_name("pattern")
+        elif param.type == "assignment_pattern":
+            bound = param.child_by_field_name("left")
+        names.append(text(bound) if bound is not None and bound.type == "identifier" else None)
+    return names
+
+
+def _returned_object(helper: Any) -> Any:
+    """The object a helper returns, when returning it is all the helper does."""
+    body = _unwrap(helper.child_by_field_name("body"))
+    if body is None:
+        return None
+    if body.type == "statement_block":
+        stmts = [s for s in body.named_children if s.type != "comment"]
+        if len(stmts) != 1 or stmts[0].type != "return_statement" or not stmts[0].named_children:
+            return None
+        body = _unwrap(stmts[0].named_children[0])
+    return body if body.type == "object" else None
+
+
+def _field(obj: Any, name: str) -> Any:
+    """A property written as ``name: value`` or as the shorthand ``name``."""
+    for child in obj.named_children:
+        if child.type == "shorthand_property_identifier" and text(child) == name:
+            return child
+    return _pair(obj, name)
+
+
+def _builder_props(node: Any, bound: dict[str, Any], scope: Scope) -> list[ParamText]:
+    """Parameter text of the properties of a built schema, with the arguments put in place."""
+    node = _unwrap(node)
+    if node.type in ("identifier", "shorthand_property_identifier"):
+        if text(node) in bound:
+            arg = bound[text(node)]
+            return _params(arg, scope, "properties") if arg is not None else []
+        return _params(node, scope, "properties")
+    if node.type != "object":
+        return []
+    out: list[ParamText] = []
+    for child in node.named_children:
+        if child.type == "spread_element" and child.named_children:
+            out.extend(_builder_props(child.named_children[0], bound, scope))
+        elif child.type == "shorthand_property_identifier":
+            out.extend(_shared_params(child, scope, text(child), set()))
+        elif child.type == "pair":
+            key = _key(child, scope)
+            out.extend(_params(child.child_by_field_name("value"), scope, key))
+    return out
+
+
+def _block_functions(block: Any) -> dict[str, Any]:
+    """Functions declared directly in one block, by name, as ``_local_function`` finds them."""
+    out: dict[str, Any] = {}
+    for stmt in block.named_children:
+        if stmt.type == "export_statement":
+            stmt = stmt.child_by_field_name("declaration")
+        if stmt is None:
+            continue
+        if stmt.type == "function_declaration":
+            found = stmt.child_by_field_name("name")
+            if found is not None:
+                out.setdefault(text(found), stmt)
+        elif stmt.type in ("lexical_declaration", "variable_declaration"):
+            for decl in stmt.named_children:
+                bound = decl.child_by_field_name("name")
+                value = _unwrap(decl.child_by_field_name("value"))
+                if bound is not None and value is not None:
+                    out.setdefault(text(bound), value if value.type in _FUNCTIONS else None)
+    return out
+
+
+def _indexed_function(node: Any, name: str, scope: Scope) -> Any:
+    """``_local_function`` with each block read once, since every call in a file asks."""
+    parent = node.parent
+    while parent is not None:
+        if parent.type in ("program", "statement_block"):
+            key = ("functions", parent.id)
+            if key not in scope.memo:
+                scope.memo[key] = _block_functions(parent)
+            if name in scope.memo[key]:
+                return scope.memo[key][name]
+        parent = parent.parent
+    return None
+
+
+def _from_builder(node: Any, scope: Scope) -> Found | None:
+    """``tool('name', 'Title', 'Description', { ...props })`` through a local helper.
+
+    The helper must do nothing but return an object with an MCP input schema, whose name
+    and description are both its own parameters. A helper that fixes the name itself, or
+    builds only a parameter schema, is never read as a tool builder.
+    """
+    func = node.child_by_field_name("function")
+    args_node = node.child_by_field_name("arguments")
+    if func is None or func.type != "identifier" or args_node is None:
+        return None
+    helper = _indexed_function(node, text(func), scope)
+    if helper is None:
+        return None
+    memo_key = ("builder", helper.id)
+    if memo_key not in scope.memo:
+        scope.memo[memo_key] = None
+        out = _returned_object(helper)
+        names = _param_names(helper)
+        if out is not None:
+            fields = {k: _field(out, k) for k in ("name", "description", *_SCHEMA_KEYS)}
+            name_f, desc_f = fields["name"], fields["description"]
+            schema = next((fields[k] for k in _SCHEMA_KEYS if fields[k] is not None), None)
+            if (
+                schema is not None
+                and name_f is not None
+                and desc_f is not None
+                and _unwrap(name_f).type in ("identifier", "shorthand_property_identifier")
+                and _unwrap(desc_f).type in ("identifier", "shorthand_property_identifier")
+                and text(_unwrap(name_f)) in names
+                and text(_unwrap(desc_f)) in names
+            ):
+                scope.memo[memo_key] = (names, text(_unwrap(name_f)), text(_unwrap(desc_f)), schema)
+    spec = scope.memo[memo_key]
+    if spec is None:
+        return None
+    names, name_param, desc_param, schema = spec
+    args = [a for a in args_node.named_children if a.type != "comment"]
+    if any(a.type == "spread_element" for a in args):
+        return None
+    bound = {n: (args[i] if i < len(args) else None) for i, n in enumerate(names) if n}
+    if bound[name_param] is None or bound[desc_param] is None:
+        return None
+    name, name_ok = resolve(bound[name_param], scope)
+    if not name_ok or not name:
+        return None
+    props = _field(schema, "properties") if _unwrap(schema).type == "object" else None
+    params = _builder_props(props, bound, scope) if props is not None else []
+    desc = resolve(bound[desc_param], scope)
+    return Found(node.start_point[0] + 1, "ts.builder", name, *desc, params)
 
 
 _REGISTERS = ("registerTool", "addTool", "tool")
@@ -666,8 +832,13 @@ def _from_object(node: Any, scope: Scope) -> Found | None:
         if not name or name in ("properties", *_SCHEMA_KEYS):
             return None
     else:
-        if schema is None and not _in_tools_array(node):
-            return None
+        if schema is None:
+            if not _in_tools_array(node):
+                return None
+            # Inside a tools array a zod schema may sit under a shorter key.
+            schema = next(
+                (v for k in _ARRAY_SCHEMA_KEYS if (v := _pair(node, k, scope)) is not None), None
+            )
         name, name_ok = resolve(name_node, scope)
         if not name_ok and _unwrap(name_node).type != "identifier":
             return None
@@ -703,7 +874,11 @@ def extract(root: Any, scope: Scope) -> list[Found]:
     for node in walk(root):
         hit = None
         if node.type == "call_expression":
-            hit = _from_call(node, scope) or _from_named_config(node, scope)
+            hit = (
+                _from_call(node, scope)
+                or _from_named_config(node, scope)
+                or _from_builder(node, scope)
+            )
         elif node.type == "object":
             hit = _from_object(node, scope)
         elif node.type in ("class_declaration", "class"):

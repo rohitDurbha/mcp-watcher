@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import copy
 import inspect
 import io
 import re
@@ -308,6 +309,8 @@ def _schema_params(
     if isinstance(node, ast.Call) and node.args and isinstance(node.args[0], ast.Dict):
         # A small helper such as _obj({...}) that wraps the properties of a schema.
         return _schema_params(node.args[0], scope, parent, depth + 1)
+    if isinstance(node, ast.BoolOp):  # ``props or {}`` in a helper that fills a schema
+        return [p for v in node.values for p in _schema_params(v, scope, parent, depth + 1)]
     if not isinstance(node, ast.Dict):
         return []
     out = []
@@ -316,7 +319,7 @@ def _schema_params(
             continue
         if key.value == "description" and parent != "properties":
             out.append(ParamText(parent, resolve(value, scope)[0]))
-        elif isinstance(value, ast.Dict | ast.Name | ast.Call):
+        elif isinstance(value, ast.Dict | ast.Name | ast.Call | ast.BoolOp):
             out.extend(_schema_params(value, scope, key.value, depth + 1))
     return out
 
@@ -640,6 +643,68 @@ def _from_dict(node: ast.Dict, scope: Scope) -> Found | None:
     return Found(node.lineno, "python.dict", name, *desc, _schema_params(schema, scope))
 
 
+def _builder(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> ast.Dict | None:
+    """A helper whose whole body returns a tool dict filled from its own parameters.
+
+    ``def _t(name, desc, props=None): return {"name": name, "description": desc, ...}``.
+    The name and the description must both be parameters, so a helper that only builds
+    a parameter schema or a fixed tool is never mistaken for one.
+    """
+    body = fn.body
+    if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant):
+        body = body[1:]  # docstring
+    if len(body) != 1 or not isinstance(body[0], ast.Return):
+        return None
+    out = body[0].value
+    if not isinstance(out, ast.Dict) or fn.args.vararg or fn.args.kwarg:
+        return None
+    fields = {
+        k.value: v for k, v in zip(out.keys, out.values, strict=True) if isinstance(k, ast.Constant)
+    }
+    params = {a.arg for a in fn.args.posonlyargs + fn.args.args + fn.args.kwonlyargs}
+    if not fields.keys() & set(_DICT_SCHEMA_KEYS):
+        return None
+    for key in ("name", "description"):
+        if not (isinstance(fields.get(key), ast.Name) and fields[key].id in params):
+            return None
+    return out
+
+
+class _Bind(ast.NodeTransformer):
+    def __init__(self, bound: dict[str, ast.expr]) -> None:
+        self.bound = bound
+
+    def visit_Name(self, node: ast.Name) -> ast.expr:
+        return self.bound.get(node.id, node)
+
+
+def _from_builder(
+    node: ast.Call, fn: ast.FunctionDef | ast.AsyncFunctionDef, out: ast.Dict, scope: Scope
+) -> Found | None:
+    """One call of a helper found by ``_builder``, with its arguments put in place."""
+    a = fn.args
+    positional = [p.arg for p in a.posonlyargs + a.args]
+    if len(node.args) > len(positional) or any(isinstance(x, ast.Starred) for x in node.args):
+        return None
+    bound: dict[str, ast.expr] = {}
+    defaults = zip(positional[len(positional) - len(a.defaults) :], a.defaults, strict=True)
+    bound.update(defaults)
+    bound.update((p.arg, d) for p, d in zip(a.kwonlyargs, a.kw_defaults, strict=True) if d)
+    bound.update(zip(positional, node.args, strict=False))
+    for kw in node.keywords:
+        if kw.arg is None:
+            return None  # **options could hold the name or the description
+        bound[kw.arg] = kw.value
+    if any(p not in bound for p in positional + [p.arg for p in a.kwonlyargs]):
+        return None
+    filled = _Bind(bound).visit(copy.deepcopy(out))
+    hit = _from_dict(filled, scope)
+    if hit is not None:
+        hit.line = node.lineno
+        hit.pattern = "python.builder"
+    return hit
+
+
 def _from_json(node: ast.Call, scope: Scope) -> list[Found]:
     """``json.loads("...")`` of a known string that holds a list of tool definitions."""
     if _called(node.func) != "loads" or len(node.args) != 1 or node.keywords:
@@ -800,6 +865,7 @@ def extract(module: ast.Module, scope: Scope) -> list[Found]:
     decorated: list[tuple[ast.FunctionDef | ast.AsyncFunctionDef, ast.expr]] = []
     collected: list[tuple[ast.FunctionDef | ast.AsyncFunctionDef, ast.expr]] = []
     registrations: list[ast.Call] = []
+    local_calls: list[ast.Call] = []
     for node in ast.walk(module):
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
             defs.setdefault(node.name, []).append(node)
@@ -828,6 +894,8 @@ def extract(module: ast.Module, scope: Scope) -> list[Found]:
         elif isinstance(node, _COMPREHENSIONS):
             found.extend(_from_table(node, scope))
         elif isinstance(node, ast.Call):
+            if isinstance(node.func, ast.Name):
+                local_calls.append(node)
             json_tools = _from_json(node, scope)
             if json_tools:
                 found.extend(json_tools)
@@ -851,6 +919,19 @@ def extract(module: ast.Module, scope: Scope) -> list[Found]:
             found.append(
                 Found(node.lineno, "python.Tool", resolve(name_node, scope)[0], *desc, params)
             )
+
+    builders: dict[str, tuple[ast.FunctionDef | ast.AsyncFunctionDef, ast.Dict] | None] = {}
+    for node in local_calls:
+        name = node.func.id  # type: ignore[attr-defined]
+        if name not in builders:
+            local = defs.get(name, [])
+            out = _builder(local[0]) if len(local) == 1 else None
+            builders[name] = (local[0], out) if out is not None else None
+        if builders[name] is not None:
+            fn, out = builders[name]  # type: ignore[misc]
+            hit = _from_builder(node, fn, out, scope)
+            if hit is not None:
+                found.append(hit)
 
     own: dict[tuple[int, bool], tuple[ast.Call, ast.Call, str] | None] = {}
 

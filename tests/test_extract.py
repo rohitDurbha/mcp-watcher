@@ -937,3 +937,79 @@ def test_python_functions_wrapped_while_registered_in_a_loop():
         ("wrapped_loop.py", 49, "memory_read", "Read a wiki page by its title.", True),
     ]
     assert {t.pattern for t in tools} == {"fastmcp.loop"}
+
+
+def test_python_tool_dicts_built_by_a_local_helper():
+    tools = extract_repo(FIXTURES / "python13", repo_url="r", commit="c").tools
+    assert described(tools) == [
+        (
+            "builder_server.py",
+            44,
+            "hive_detect",
+            "What this computer has and what Hive suggests sharing. Safe to run any time.",
+            True,
+        ),
+        ("builder_server.py", 45, "hive_setup", "Choose how much of this computer to share.", True),
+        (
+            "builder_server.py",
+            51,
+            "patchwork_open",
+            "Open a closed file as a new versioned working copy. "
+            "Makes a new version that undo reverses.",
+            True,
+        ),
+    ]
+    assert {t.pattern for t in tools} == {"python.builder"}
+    by_name = {t.name: t for t in tools}
+    assert params_of(by_name["hive_setup"]) == [("share", "How much to share, gentle by default.")]
+    assert params_of(by_name["patchwork_open"]) == [("source", "Path of the file to open.")]
+    assert params_of(by_name["hive_detect"]) == []
+
+
+def test_typescript_objects_in_an_array_held_by_a_tools_variable():
+    every = extract_repo(FIXTURES / "ts9", repo_url="r", commit="c").tools
+    tools = [t for t in every if t.path == "tools_const.ts"]
+    assert described(tools) == [
+        (
+            "tools_const.ts",
+            12,
+            "publish_html",
+            "Turn HTML into a link a person can open. The link can be shared with anyone.",
+            True,
+        ),
+        ("tools_const.ts", 13, "delete_site", "Take a page down at once.", True),
+        (
+            "tools_const.ts",
+            23,
+            "get_call_queue",
+            "Rank the contacts of the workspace for calling.",
+            True,
+        ),
+    ]
+    by_name = {t.name: t for t in tools}
+    assert params_of(by_name["publish_html"]) == [("html", "The HTML document to publish.")]
+    assert params_of(by_name["get_call_queue"]) == [("limit", "How many contacts to return.")]
+
+
+def test_javascript_tool_objects_built_by_a_local_helper():
+    tools = extract_repo(FIXTURES / "ts9", repo_url="r", commit="c").tools
+    built = [t for t in tools if t.path == "builder.mjs"]
+    assert described(built) == [
+        (
+            "builder.mjs",
+            15,
+            "list_levels",
+            "The levels with a question bank. Safe to call at any time.",
+            True,
+        ),
+        ("builder.mjs", 24, "live_status", "Say whether the game is reporting.", True),
+        ("builder.mjs", 25, "quests", "List the open quests.", True),
+        ("builder.mjs", 35, "read_file", "Read a file", True),
+    ]
+    assert {t.pattern for t in built} == {"ts.builder"}
+    by_name = {t.name: t for t in built}
+    lang = ("lang", "Language of the answer, en or ru.")
+    assert params_of(by_name["list_levels"]) == [lang]
+    assert params_of(by_name["live_status"]) == [lang]
+    assert params_of(by_name["quests"]) == [lang, ("zone", "Only quests in this zone.")]
+    assert params_of(by_name["read_file"]) == [("path", "Path inside the shared folder.")]
