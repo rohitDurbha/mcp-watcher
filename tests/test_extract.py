@@ -1065,3 +1065,75 @@ def test_python_tool_dicts_built_from_a_table_keyed_by_name():
         ("reference", "Exact reference from an earlier search.")
     ]
     assert params_of(by_name["tables"]) == [("connection", "Connection name.")]
+
+
+def test_go_tools_that_hand_written_servers_list_themselves():
+    tools = extract_repo(FIXTURES / "go4", repo_url="r", commit="c").tools
+    assert described(tools) == [
+        ("handwritten.go", 26, "list_incidents", "List incidents, newest first.", True),
+        (
+            "handwritten.go",
+            30,
+            "ratchet_scan",
+            "List the MCP servers configured on this machine.",
+            True,
+        ),
+        ("handwritten.go", 41, "list_schemas", "List readable schemas.", True),
+        ("handwritten.go", 46, "echo", "Echo the input back.", True),
+        (
+            "handwritten.go",
+            65,
+            "graph_query",
+            "Execute a Cypher query against the graph. Returns rows keyed by column.",
+            True,
+        ),
+        (
+            "handwritten.go",
+            82,
+            "deploy_worker",
+            "Deploy the query worker and return its address.",
+            True,
+        ),
+    ]
+    by_name = {t.name: t for t in tools}
+    assert {t.pattern for t in tools} == {"go.Tool", "go.map"}
+    assert by_name["graph_query"].pattern == "go.map"
+    assert params_of(by_name["ratchet_scan"]) == [("home", "Directory to scan")]
+    assert params_of(by_name["graph_query"]) == [
+        ("cypher", "the Cypher statement"),
+        ("params", "bound parameters"),
+    ]
+    assert params_of(by_name["list_incidents"]) == []
+
+
+def test_rust_tool_records_with_an_input_schema():
+    tools = extract_repo(FIXTURES / "rust2", repo_url="r", commit="c").tools
+    assert described(tools) == [
+        ("src/definitions.rs", 15, "get_status", "What the vacuum is doing now.", True),
+        (
+            "src/definitions.rs",
+            20,
+            "start_clean",
+            "Start cleaning. With no rooms, clean everywhere.",
+            True,
+        ),
+        ("src/definitions.rs", 34, "upstream_echo", "Echo arguments.", True),
+    ]
+    assert {t.pattern for t in tools} == {"rust.Tool"}
+    by_name = {t.name: t for t in tools}
+    assert params_of(by_name["start_clean"]) == [("rooms", "Rooms to clean.")]
+
+
+def test_typescript_routes_that_name_their_tool_and_its_description():
+    tools = extract_repo(FIXTURES / "ts10", repo_url="r", commit="c").tools
+    assert described(tools) == [
+        (
+            "config.ts",
+            11,
+            "phone_validate_number",
+            "Use this when you need to validate a phone number. Do NOT use for email validation.",
+            True,
+        ),
+    ]
+    assert tools[0].pattern == "ts.object"
+    assert params_of(tools[0]) == [("phone", "Phone number to validate")]

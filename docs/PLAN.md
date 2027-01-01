@@ -27,6 +27,7 @@ Patterns covered at launch
 | TypeScript and JavaScript | schemas and descriptions held in constants, also inside the registering function or when imported, spread into a shape, read through `import * as schemas`, `Schema.shape` or `Schema.shape.field`, or passed to a converter such as `zodToJsonSchema(Schema)` |
 | TypeScript and JavaScript | tool objects with a `name` and a `description` in an array held by a variable named `tools` in any case, with a zod `schema` or `input` beside them |
 | TypeScript and JavaScript | calls of a local helper that only returns a tool object with an input schema, where the name and the description are both parameters of the helper |
+| TypeScript and JavaScript | route objects with `toolName`, `toolDescription` and an input schema, where each paid API route names the tool it becomes |
 | JSON | `tools.json` manifests listing `name`, `description` and `inputSchema`, read only when the source declares no tools |
 | Python | FastMCP `@mcp.tool` with docstrings, `mcp.tool()(fn)`, `mcp.tool(fn, ...)`, `mcp.add_tool(fn, ...)`, `Tool(name=..., description=...)` |
 | Python | annotation aliases such as `RepoPath = Annotated[str, Field(description=...)]`, `Annotated[str, "text"]`, schema constants, and pydantic models used as a parameter type or through `Model.model_json_schema()` |
@@ -40,8 +41,11 @@ Patterns covered at launch
 | Python | files that list several exception types without parentheses, as Python 3.14 allows, read again after brackets are added |
 | Go | `mcp.NewTool(...)` with `mcp.WithDescription(...)`, `&mcp.Tool{Name: ..., Description: ...}` with schema parameter descriptions |
 | Go | `MustTool(name, description, ...)` helpers and `t("KEY", "default")` translation helpers |
+| Go | records of a project type whose name mentions a tool, with `Name`, `Description` and `InputSchema`, also as elements of a slice literal such as `[]tool{{...}}` that writes the type once |
+| Go | `map[string]any` tools with `"name"`, `"description"` and `"inputSchema"`, with parameter text from the `"properties"` of that schema |
 | Rust | rmcp `#[tool(description = ...)]` methods with their name, doc comments and the fields of their `Parameters<T>` struct, and older `#[tool(param)]` arguments |
 | Rust | tool objects with `"name"`, `"description"` and `"inputSchema"` inside `serde_json::json!`, and `Tool { name, description, .. }` struct literals |
+| Rust | records such as `ToolDefinition` or `ToolDef` with `name`, `description` and `input_schema`, and parameter text from the `json!` schema of every such record |
 
 Exit criteria
 - Unit tests cover every pattern in the table above, including descriptions built from concatenation and constants.
@@ -435,6 +439,24 @@ A second sample of 150 entries with source files but no tools was drawn with a n
 
 The tool counts match the source in every repository that gained tools. That covers all 41 tools of `stevysmith/stacktree-mcp`, all 21 helper calls of `abdeltoto/patchwork-filemaker-mcp`, all 13 of `nikolai-shilin/iyt-test`, all 21 of `hubeiqiao/foreverlink` and all 11 tools of `djstreet11/rowbase`. The five changed tools all belong to `googlarz/signal-mcp`, and each of them gained the text of between 14 and 17 shared parameters without losing any. Of the 231 new tools in the four sets, 229 have fully resolved descriptions. The two exceptions build part of their text from a runtime value, so they stay marked as unresolved. The six new benchmark tools describe the six registered tools of `tavily-ai/tavily-mcp` in other words, and the server prints them from a `tools` array on its command line. Scored with the rules and the classifier, the 231 new tools and the five changed ones raised no finding at any level, and none reached the watch tier. If the share of the second sample holds across the 6,479 such repositories of the December 31 run, the next full extraction should give tools to a few hundred more of them. Run twice in turn on the same clones, the survey and benchmark sets took between 24 and 27 seconds with version 12 and between 26 and 30 seconds with version 13. The new readers may therefore cost a few percent of parsing time, which is small next to the time spent on clones in a full extraction. The extractor stays at version 13, which no scheduled run has used yet, so the next scheduled run extracts every repository again with all of these changes.
 
+The scheduled run on January 1, 2027 put version 13 on the live registry and passed in 154 minutes of pipeline time. That makes 30 scheduled runs in a row since December 3. The commit checks for 49,113 repositories took 729 seconds with none timed out. All 43,428 repositories were extracted again in 138 minutes, which left 82 minutes of the extraction budget unused. The registry now lists 114,145 entries, and 66,059 of them point at a repository. Distinct tools rose from 546,386 to 559,083, and the run kept 465,952 of the 560,554 distinct scores and scored the other 94,602. The second stage read 27 medium matches, and the main process peaked at 5.87 GB. Every progress line showed at least 7.8 GB of memory available and 81 GB of free disk. Distinct counted flags moved from 185 high and 85 medium to 190 high and 87 medium, with six new flags and none cleared.
+
+A survey of 80 registry entries with source files but no tools, drawn from the run of January 1 with a fixed seed, found three shapes that many hand-written servers share. Go servers that answer tools/list themselves often declare a small record type such as `tool`, `toolDef` or `mcpTool` and return a slice literal like `[]tool{{Name: ..., Description: ..., InputSchema: ...}}`. The Go extractor only read the `Tool` type of the official SDK, and it never read elements whose type the slice writes once. Other Go servers return `map[string]any` values with the keys `"name"`, `"description"` and `"inputSchema"`, as in `whisper-sec/whisper-cli` and `ltaoo/wx_channels_download`. Rust servers such as `vitruviansoftware/vitruvian-roborock-mcp` and `muni-works/vcad` use records named `ToolDefinition` or `ToolDef`, while the Rust extractor only read types whose name ends with `Tool`.
+
+A record of a project type now counts when the type name mentions a tool and the literal sets `Name`, `Description` and `InputSchema` with a known name. Records such as a `toolbox` without a schema, or a `resource` with one, stay unread. A Go map counts only with a known name and an input schema, so an event payload that names a tool stays unread. In Rust a record whose type name contains `Tool` counts when it also carries `input_schema`, and every such record now gets its parameter text from the `json!` schema. The fourth shape comes from the 93 registry repositories of `br0ski777`, whose paid API routes declare `toolName`, `toolDescription` and `inputSchema`. The route keeps its own short `description` for the HTTP listing, so the tool text wins. An object with a tool name and description but no input schema stays unread, as in `agent.asTool(...)`. Go helpers that build each map from their own parameters, as three files of `ltaoo/wx_channels_download` do, also stay unread for now.
+
+A second sample of 150 entries with source files but no tools was drawn with a new seed after these shapes were written. It measures them on entries that played no part in the change, and they found 148 new tools in 10 of the 150 entries.
+
+| Same clones on January 1, 2027, version 13 against version 14 | Repositories | Tools before | Tools after | Repositories that gained tools | Tools lost or changed |
+|---|---|---|---|---|---|
+| Entries with source files but no tools, fresh seed | 80 | 0 | 28 | 4 | 0 |
+| Random repositories with tools, fresh seed | 60 | 938 | 938 | 0 | 0 |
+| Benchmark and attack repositories | 44 | 2,956 | 2,956 | 0 | 0 |
+| Second sample of entries with source files but no tools | 150 | 0 | 148 | 10 | 0 |
+| Repositories behind the new shapes | 6 | 210 | 237 | 6 | 7 that gained parameter text |
+
+The tool counts match the source in every repository that gained tools. That covers all 75 `ToolDef` records of `alvinindra/figma-mcp-rust`, all 32 `mcpTool` records of `polign/recall`, all 23 of `automagik-si/workit` and all 3 of `abahmed/kwatch`. The two records in `polign/recall` that describe a turn and a pointer stay unread, because their types do not mention a tool. In `prest/prest` the five tools with a fixed name are read, and the tools it names at run time stay unread. The seven changed tools all belong to `muni-works/vcad`, where existing `Tool` records gained the text of their `json!` parameters without losing anything. Of the 203 new tools in these sets, 190 have fully resolved descriptions. The others build part of their text from a value known only at run time, so they stay marked as unresolved. Scored with the rules and the classifier, the 203 new tools and the seven changed ones raised no rule finding at any level, and the classifier alone placed two tools of `polign/recall` in the watch tier. The benchmark and attack repositories gave identical output, so the model card numbers and the deployed model stay as they are. The extractor moved to version 14, so the scheduled run after this change extracts every repository again.
+
 ## Phase 5. Public site
 
 A static site on GitHub Pages offers search, a page per server with flagged evidence, trend charts and a methodology page with a dispute link.
@@ -530,6 +552,7 @@ The hand run with extractor version 9 that evening printed a frame of 38 reposit
 The scheduled run on December 29 with extractor version 11 printed a frame of 43 repositories with 66 counted flags, and no flag in it was read.
 The scheduled run on December 30 printed a frame of 45 repositories with 71 counted flags, and no flag in it was read.
 The scheduled run on December 31 with extractor version 12 printed a frame of 54 repositories with 84 counted flags, and no flag in it was read.
+The scheduled run on January 1, 2027 with extractor version 13 printed a frame of 58 repositories with 91 counted flags, and no flag in it was read.
 
 The analysis of sample C is now fixed in `research/score_sample_c.py`, written on December 20 before any tool in the frame was drawn or read. Its draft mode turns a drawn sample into `datasets/registry_review_c.json` with every label empty, in the format of the earlier samples. Its scoring mode refuses any tool without a known label and a reason, and it writes no result while the reviewer field still says the labels are pending. The baseline is sample B at draw time over all 50 tools that were counted then, of which 4 deserved a look. That gives 8 percent with an interval of 3 to 19 percent. The figure of 9 percent quoted above came from the 46 tools that the experiment could still match to their text, so the whole sample is the fairer baseline. The script reports the ratio of the two point estimates and also whether the two intervals are fully separate, so both readings of a doubling stay visible.
 
@@ -541,8 +564,8 @@ The phase7 workflow gained a `frozen` stage that scores the deployed head withou
 | At least 14 of 16 real attacks | 14 with the watch tier and 12 as counted flags |
 | No new false positives on curated benign tools | Met with 0 of 529 |
 | Sample B precision at least doubles | Met at 25 percent against 9 percent, with wide intervals |
-| Sample C precision at least doubles | The frame holds 54 of the 30 repositories it needs, and the draw waits for two choices under Needs Rohit |
-| Daily run inside its time budget | Met at 177 minutes for a full extraction against a limit of 300, with 157 of the 220 minutes of extraction budget used |
+| Sample C precision at least doubles | The frame holds 58 of the 30 repositories it needs, and the draw waits for two choices under Needs Rohit |
+| Daily run inside its time budget | Met at 154 minutes for a full extraction against a limit of 300, with 138 of the 220 minutes of extraction budget used |
 
 ## Needs Rohit
 

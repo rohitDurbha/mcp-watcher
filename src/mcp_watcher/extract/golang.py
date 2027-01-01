@@ -1,7 +1,8 @@
 """Static extraction of MCP tools from Go using tree-sitter.
 
 Covers mark3labs/mcp-go (``mcp.NewTool`` with option functions) and the official
-go-sdk (``&mcp.Tool{Name: ..., Description: ...}``).
+go-sdk (``&mcp.Tool{Name: ..., Description: ...}``), and the records and maps that
+hand-written servers return from tools/list.
 """
 
 from __future__ import annotations
@@ -143,27 +144,129 @@ def _from_helper(call: Any, scope: Scope) -> Found | None:
     return Found(call.start_point[0] + 1, "go.MustTool", name, *resolve(args[1], scope), [])
 
 
-def _from_struct(lit: Any, scope: Scope) -> Found | None:
-    type_node = lit.child_by_field_name("type")
+def _literal_type(body: Any) -> Any | None:
+    """The type of a ``{ .. }`` literal, also when a slice or map literal leaves it out.
+
+    ``[]tool{{Name: ..}}`` writes the element type once, and each element inherits it.
+    """
+    parent = body.parent
+    if parent is None:
+        return None
+    if parent.type == "composite_literal":
+        return parent.child_by_field_name("type")
+    if parent.type != "literal_element":
+        return None
+    holder = parent.parent
+    if holder is not None and holder.type == "keyed_element":
+        if holder.named_children and holder.named_children[0] == parent:
+            return None  # a literal used as a key
+        holder = holder.parent
+    if holder is None or holder.type != "literal_value":
+        return None
+    outer = _literal_type(holder)
+    if outer is None:
+        return None
+    if outer.type in ("slice_type", "array_type", "implicit_length_array_type"):
+        return outer.child_by_field_name("element")
+    if outer.type == "map_type":
+        return outer.child_by_field_name("value")
+    return None
+
+
+def _type_name(node: Any) -> str | None:
+    while node is not None and node.type == "pointer_type" and node.named_children:
+        node = node.named_children[0]
+    if node is None:
+        return None
+    if node.type == "qualified_type":
+        node = node.child_by_field_name("name")
+    return text(node) if node is not None and node.type == "type_identifier" else None
+
+
+def _from_literal(body: Any, scope: Scope) -> Found | None:
+    type_node = _literal_type(body)
     if type_node is None:
         return None
-    type_name = (
-        type_node.child_by_field_name("name") if type_node.type == "qualified_type" else type_node
-    )
-    if type_name is None or text(type_name) != "Tool":
+    if type_node.type == "map_type":
+        return _from_map(body, type_node, scope)
+    type_name = _type_name(type_node)
+    if type_name is None:
         return None
     fields: dict[str, Any] = {}
-    body = lit.child_by_field_name("body")
-    for element in body.named_children if body else []:
+    for element in body.named_children:
         pair = _keyed(element)
-        if pair is not None:
+        if pair is not None and pair[0].type in ("identifier", "field_identifier"):
             fields[text(pair[0])] = pair[1]
     if "Name" not in fields:
         return None
+    if type_name != "Tool":
+        # A project's own record such as ``toolDef`` counts when it carries a name, a
+        # description and an input schema, as a tools/list reply needs.
+        if "tool" not in type_name.lower() or not {"Description", "InputSchema"} <= set(fields):
+            return None
+        name, name_ok = resolve(fields["Name"], scope)
+        if not name_ok or not name:
+            return None
+    else:
+        name = resolve(fields["Name"], scope)[0]
     desc = resolve(fields["Description"], scope) if "Description" in fields else ("", True)
-    name = resolve(fields["Name"], scope)[0]
-    params = _schema_params(fields["InputSchema"], scope) if "InputSchema" in fields else []
-    return Found(lit.start_point[0] + 1, "go.Tool", name, *desc, params)
+    params: list[ParamText] = []
+    if "InputSchema" in fields:
+        schema = fields["InputSchema"]
+        params = _schema_params(schema, scope) or _map_params(schema, scope)
+    return Found(body.start_point[0] + 1, "go.Tool", name, *desc, params)
+
+
+_MAP_SCHEMA_KEYS = ("inputSchema", "input_schema")
+_STRING_KINDS = ("interpreted_string_literal", "raw_string_literal")
+
+
+def _string_pairs(body: Any, scope: Scope) -> dict[str, Any]:
+    out = {}
+    for element in body.named_children:
+        pair = _keyed(element)
+        if pair is not None and pair[0].type in _STRING_KINDS:
+            out[resolve(pair[0], scope)[0]] = pair[1]
+    return out
+
+
+def _from_map(body: Any, type_node: Any, scope: Scope) -> Found | None:
+    """A tool written as ``map[string]any{"name": .., "description": .., "inputSchema": ..}``."""
+    key = type_node.child_by_field_name("key")
+    if key is None or text(key) != "string":
+        return None
+    pairs = _string_pairs(body, scope)
+    schema = next((pairs[k] for k in _MAP_SCHEMA_KEYS if k in pairs), None)
+    if schema is None or "name" not in pairs or "description" not in pairs:
+        return None
+    name, name_ok = resolve(pairs["name"], scope)
+    if not name_ok or not name:
+        return None
+    desc = resolve(pairs["description"], scope)
+    return Found(body.start_point[0] + 1, "go.map", name, *desc, _map_params(schema, scope))
+
+
+def _map_body(node: Any) -> Any | None:
+    if node.type == "composite_literal":
+        return node.child_by_field_name("body")
+    return node if node.type == "literal_value" else None
+
+
+def _map_params(schema: Any, scope: Scope, depth: int = 0) -> list[ParamText]:
+    """``"properties": {"x": {"description": ..}}`` inside a map schema, in source order."""
+    body = _map_body(schema)
+    if body is None or depth > MAX_DEPTH:
+        return []
+    pairs = _string_pairs(body, scope)
+    props = _map_body(pairs["properties"]) if "properties" in pairs else None
+    out = []
+    for name, value in (_string_pairs(props, scope) if props is not None else {}).items():
+        inner = _map_body(value)
+        fields = _string_pairs(inner, scope) if inner is not None else {}
+        if "description" in fields:
+            out.append(ParamText(name, resolve(fields["description"], scope)[0]))
+        out.extend(_map_params(value, scope, depth + 1))
+    return out
 
 
 def _keyed(node: Any) -> tuple[Any, Any] | None:
@@ -203,8 +306,8 @@ def extract(root: Any, scope: Scope) -> list[Found]:
             hit = _from_new_tool(node, scope)
         elif node.type == "call_expression" and _call_name(node) in _HELPERS:
             hit = _from_helper(node, scope)
-        elif node.type == "composite_literal":
-            hit = _from_struct(node, scope)
+        elif node.type == "literal_value":
+            hit = _from_literal(node, scope)
         if hit is not None:
             found.append(hit)
     return found

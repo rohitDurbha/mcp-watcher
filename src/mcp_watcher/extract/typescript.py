@@ -815,7 +815,29 @@ def _handler_schema(obj: Any, scope: Scope) -> Any:
     )
 
 
+def _from_route(node: Any, scope: Scope) -> Found | None:
+    """A route that names the tool it becomes, ``{ toolName, toolDescription, inputSchema }``.
+
+    Its own ``description`` usually describes the HTTP route, so the tool text wins.
+    """
+    name_node = _pair(node, "toolName", scope)
+    desc_node = _pair(node, "toolDescription", scope)
+    if name_node is None or desc_node is None:
+        return None
+    schema = next((v for k in _SCHEMA_KEYS if (v := _pair(node, k, scope)) is not None), None)
+    if schema is None:
+        return None
+    name, name_ok = resolve(name_node, scope)
+    if not name_ok or not name:
+        return None
+    desc = resolve(desc_node, scope)
+    return Found(node.start_point[0] + 1, "ts.object", name, *desc, _params(schema, scope))
+
+
 def _from_object(node: Any, scope: Scope) -> Found | None:
+    route = _from_route(node, scope)
+    if route is not None:
+        return route
     desc_node = _pair(node, "description", scope)
     if desc_node is None:
         return None

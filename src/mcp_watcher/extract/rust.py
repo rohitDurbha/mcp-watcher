@@ -2,7 +2,8 @@
 
 Covers the official rmcp SDK (``#[tool(description = ...)]`` methods, with parameter text
 from the fields of their ``Parameters<T>`` struct), tool objects written inside
-``serde_json::json!``, and ``Tool { name, description, .. }`` struct literals.
+``serde_json::json!``, and ``Tool { name, description, .. }`` struct literals, along
+with records such as ``ToolDefinition`` that also carry an input schema.
 Macros are never expanded. Their token trees are read as plain tokens.
 """
 
@@ -492,9 +493,36 @@ def _from_json(tree: Any, scope: Scope) -> Found | None:
     return Found(tree.start_point[0] + 1, "rust.json", name, *desc, params)
 
 
+def _is_tool_record(type_name: str, fields: Any) -> bool:
+    """``FooTool { .. }``, or a record such as ``ToolDefinition`` that carries a schema."""
+    if type_name.endswith("Tool"):
+        return True
+    return "Tool" in type_name and any(k in fields for k in _SCHEMA_KEYS)
+
+
+def _schema_object(nodes: list[Any]) -> Any | None:
+    """The ``{ .. }`` token tree of ``json!({ .. })`` written as a field value."""
+    stack = list(reversed(nodes))
+    while stack:
+        node = stack.pop()
+        if node.type == "token_tree" and node.children and node.children[0].type == "{":
+            return node
+        if node.type in ("macro_invocation", "token_tree"):
+            stack.extend(reversed(node.named_children))
+    return None
+
+
+def _record_params(fields: dict[str, Any], scope: Scope, tokens: bool) -> list[ParamText]:
+    value = next((fields[k] for k in _SCHEMA_KEYS if k in fields), None)
+    if value is None:
+        return []
+    tree = _schema_object(value if tokens else [value])
+    return _json_params([tree], scope, None, 0) if tree is not None else []
+
+
 def _from_struct(node: Any, scope: Scope) -> Found | None:
     type_node = node.child_by_field_name("name")
-    if type_node is None or not text(type_node).split("::")[-1].endswith("Tool"):
+    if type_node is None:
         return None
     body = node.child_by_field_name("body")
     fields: dict[str, Any] = {}
@@ -504,19 +532,22 @@ def _from_struct(node: Any, scope: Scope) -> Found | None:
             value = field.child_by_field_name("value")
             if key is not None and value is not None:
                 fields[text(key)] = value
+    if not _is_tool_record(text(type_node).split("::")[-1], fields):
+        return None
     if "name" not in fields or "description" not in fields:
         return None
     name, name_ok = resolve(fields["name"], scope)
     if not name_ok or not name:
         return None
     desc = resolve(fields["description"], scope)
-    return Found(node.start_point[0] + 1, "rust.Tool", name, *desc, [])
+    params = _record_params(fields, scope, tokens=False)
+    return Found(node.start_point[0] + 1, "rust.Tool", name, *desc, params)
 
 
 def _from_struct_tokens(tree: Any, scope: Scope) -> Found | None:
     """``Tool { name: .., description: .. }`` written inside a macro such as ``vec!``."""
     prev = tree.prev_sibling
-    if prev is None or prev.type != "identifier" or not text(prev).endswith("Tool"):
+    if prev is None or prev.type != "identifier" or "Tool" not in text(prev):
         return None
     if not tree.children or tree.children[0].type != "{":
         return None
@@ -525,13 +556,16 @@ def _from_struct_tokens(tree: Any, scope: Scope) -> Found | None:
         for g in _split(tree)
         if len(g) >= 3 and g[0].type == "identifier" and text(g[1]) == ":"
     }
+    if not _is_tool_record(text(prev), fields):
+        return None
     if "name" not in fields or "description" not in fields:
         return None
     name, name_ok = _tokens(fields["name"], scope)
     if not name_ok or not name:
         return None
     desc = _tokens(fields["description"], scope)
-    return Found(prev.start_point[0] + 1, "rust.Tool", name, *desc, [])
+    params = _record_params(fields, scope, tokens=True)
+    return Found(prev.start_point[0] + 1, "rust.Tool", name, *desc, params)
 
 
 def wanted(source: bytes) -> bool:
